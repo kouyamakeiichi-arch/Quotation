@@ -1,0 +1,2269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<title>インボイス統合管理アプリ</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: sans-serif; background: #111; color: #eee; }
+
+/* ===== ロック画面・トライアルバー ===== */
+.lock-overlay {
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,0.88);
+  z-index:2000;
+  align-items:center; justify-content:center;
+  flex-direction:column;
+}
+.lock-overlay.open { display:flex; }
+.lock-box {
+  background:#1a1a2a; border:1px solid #4a9eff44;
+  border-radius:14px; padding:32px 36px;
+  max-width:420px; width:90%; text-align:center;
+}
+.lock-box h2 { font-size:20px; color:#fff; margin-bottom:8px; }
+.lock-box p  { font-size:12px; color:#888; margin-bottom:20px; line-height:1.8; }
+.lock-input {
+  width:100%; padding:10px 14px;
+  background:#111; border:1px solid #445;
+  border-radius:6px; color:#fff; font-size:15px;
+  font-family:inherit; text-align:center; letter-spacing:3px;
+  margin-bottom:10px;
+}
+.lock-input:focus { outline:none; border-color:#4a9eff; }
+.lock-error { color:#e53e3e; font-size:12px; margin-bottom:10px; min-height:16px; }
+.lock-btn {
+  width:100%; padding:11px;
+  background:#1a56db; color:#fff; border:none;
+  border-radius:6px; font-size:14px; font-family:inherit;
+  cursor:pointer; margin-bottom:8px;
+}
+.lock-btn:hover { background:#1343b0; }
+.lock-btn-free {
+  width:100%; padding:8px;
+  background:transparent; color:#666; border:1px solid #333;
+  border-radius:6px; font-size:12px; font-family:inherit;
+  cursor:pointer;
+}
+.lock-btn-free:hover { color:#aaa; border-color:#555; }
+
+/* トライアルバー */
+.trial-bar {
+  display:none;
+  background: linear-gradient(135deg,#1a0a00,#2a1400);
+  border-bottom:1px solid #c05621;
+  padding:6px 14px;
+  font-size:12px; color:#f4a56a;
+  align-items:center; gap:10px; flex-wrap:wrap;
+}
+.trial-bar.visible { display:flex; }
+.trial-bar .t-label { font-weight:bold; color:#ff9933; }
+.trial-bar .unlock-btn {
+  margin-left:auto;
+  background:#c05621; color:#fff; border:none;
+  border-radius:5px; padding:4px 12px;
+  font-size:11px; font-family:inherit; cursor:pointer;
+}
+.trial-bar .unlock-btn:hover { background:#9c4221; }
+
+/* ロック中タブを薄く */
+.tab-btn.locked { opacity:0.35; cursor:not-allowed; }
+.tab-btn.locked:hover { color:#888; }
+
+/* ===== タブナビ ===== */
+.tab-nav {
+  display: flex;
+  background: #1a1a1a;
+  border-bottom: 2px solid #333;
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  flex-wrap: wrap;
+}
+.tab-btn {
+  padding: 10px 20px;
+  font-size: 13px;
+  font-family: inherit;
+  background: transparent;
+  border: none;
+  color: #888;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+  transition: color 0.2s, border-color 0.2s;
+}
+.tab-btn:hover { color: #ccc; }
+.tab-btn.active { color: #fff; border-bottom-color: #4a9eff; font-weight: bold; }
+.tab-btn .badge {
+  display: inline-block;
+  background: #c05621;
+  color: #fff;
+  font-size: 10px;
+  border-radius: 8px;
+  padding: 1px 5px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* ===== タブコンテンツ ===== */
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ===== 用紙カラー ===== */
+.paper-white       { background: #ffffff !important; color: #111 !important; }
+.paper-ivory       { background: #fffef0 !important; color: #111 !important; }
+.paper-cream       { background: #fef9e7 !important; color: #111 !important; }
+.paper-light-blue  { background: #eef6ff !important; color: #111 !important; }
+.paper-light-green { background: #f0faf2 !important; color: #111 !important; }
+.paper-pink        { background: #fff0f3 !important; color: #111 !important; }
+.paper-gray        { background: #f2f2f2 !important; color: #111 !important; }
+.paper-sepia       { background: #f5e6c8 !important; color: #3d2b1f !important; }
+.paper-dark        { background: #1e2228 !important; color: #e0e0e0 !important; }
+
+.paper-dark input, .paper-dark textarea { color: inherit !important; border-bottom-color: #445566 !important; background: rgba(255,255,255,0.05) !important; }
+.paper-dark input:focus, .paper-dark textarea:focus { background: rgba(255,255,100,0.08) !important; border-bottom-color: #ffdd44 !important; }
+.paper-dark th { background: #2a3040 !important; color: #aac !important; border-color: #445 !important; }
+.paper-dark td { border-color: #334 !important; }
+.paper-dark .totals-table .lbl { background: #2a3040 !important; color: #aac !important; }
+.paper-dark .issuer-box { border-color: #556 !important; }
+.paper-dark .to-name { border-bottom-color: #556 !important; }
+
+/* ===== CAD風 ===== */
+.paper-cad { background: #0d1b2a !important; color: #00e5ff !important; }
+.paper-cad.cad-cyan   { color: #00e5ff !important; }
+.paper-cad.cad-green  { color: #39ff88 !important; }
+.paper-cad.cad-yellow { color: #ffe44d !important; }
+.paper-cad.cad-orange { color: #ff9933 !important; }
+.paper-cad.cad-white  { color: #e8eaf0 !important; }
+.paper-cad input, .paper-cad textarea {
+  color: inherit !important; -webkit-text-fill-color: inherit !important;
+  border-bottom-color: rgba(255,255,255,0.2) !important;
+  background: rgba(255,255,255,0.04) !important;
+}
+.paper-cad input:focus, .paper-cad textarea:focus {
+  background: rgba(255,255,100,0.07) !important;
+  border-bottom-color: #ffe44d !important;
+}
+.paper-cad th { background: rgba(255,255,255,0.08) !important; color: inherit !important; border-color: rgba(255,255,255,0.2) !important; }
+.paper-cad td { border-color: rgba(255,255,255,0.15) !important; color: inherit !important; }
+.paper-cad .totals-table .lbl, .paper-cad .totals-r .lbl { background: rgba(255,255,255,0.08) !important; color: inherit !important; }
+.paper-cad .issuer-box { border-color: rgba(255,255,255,0.25) !important; }
+.paper-cad .to-name { border-bottom-color: rgba(255,255,255,0.3) !important; }
+.paper-cad .to-name .onchu { border-color: rgba(255,255,255,0.4) !important; background: rgba(255,255,255,0.06) !important; color: inherit !important; }
+.paper-cad .amount-banner { border-bottom-color: rgba(255,255,255,0.15) !important; }
+.paper-cad .issuer-divider { border-top-color: rgba(255,255,255,0.15) !important; }
+.paper-cad .invoice-summary .lbl { background: rgba(255,255,255,0.08) !important; color: inherit !important; }
+.paper-cad .stamp-area { border-color: rgba(255,255,255,0.2) !important; color: rgba(255,255,255,0.3) !important; }
+.auto-calc-cell { background:#f8f8f8; text-align:center; color:#888; font-size:10px; }
+.paper-cad .auto-calc-cell { background: rgba(255,255,255,0.06) !important; color: inherit !important; }
+.paper-dark .auto-calc-cell { background: rgba(255,255,255,0.06) !important; color: #aaa !important; }
+.paper-cad .note-section textarea { border-color: rgba(255,255,255,0.15) !important; }
+.paper-cad .doc-meta input { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+.paper-cad .copyright input { color: inherit !important; -webkit-text-fill-color: inherit !important; background: transparent !important; }
+.paper-cad .copyright { color: inherit !important; opacity: 0.6; }
+
+/* CAD文字色選択バー */
+.cad-color-bar {
+  display: none; padding: 4px 14px 5px;
+  align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 11px; background: #0a1520; border-bottom: 1px solid #1a3040;
+  color: #6aaccc;
+}
+.cad-color-bar.visible { display: flex; }
+.cad-color-btn { width:22px; height:22px; border-radius:50%; border:2px solid transparent; cursor:pointer; transition:transform 0.15s,border-color 0.15s; }
+.cad-color-btn:hover { transform:scale(1.2); }
+.cad-color-btn.active { border-color:#fff; box-shadow:0 0 0 1px #555; }
+
+/* ===== コントロールバー ===== */
+.controls {
+  padding: 8px 14px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: #1a1a1a;
+  border-bottom: 1px solid #333;
+}
+.controls h2 { font-size: 13px; font-weight: bold; color: #fff; margin-right: 4px; }
+.theme-bar {
+  padding: 5px 14px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  background: #1a1a1a;
+  border-bottom: 1px solid #2a2a2a;
+  color: #888;
+}
+.paper-btn { width:26px; height:26px; border-radius:4px; border:2px solid transparent; cursor:pointer; transition:transform 0.15s,border-color 0.15s; }
+.paper-btn-cad {
+  width:auto; height:26px;
+  border-radius:4px; border:2px solid #00e5ff44;
+  padding:0 8px;
+  cursor:pointer;
+  font-size:11px; font-weight:bold; font-family:sans-serif;
+  color:#00e5ff;
+  background:linear-gradient(135deg,#0d1b2a,#003a4a);
+  letter-spacing:1px;
+  transition:transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  white-space:nowrap;
+}
+.paper-btn-cad:hover { transform:scale(1.05); border-color:#00e5ff; box-shadow:0 0 6px #00e5ff55; }
+.paper-btn-cad.active { border-color:#00e5ff; box-shadow:0 0 8px #00e5ff88; }
+.paper-btn:hover { transform:scale(1.15); }
+.paper-btn.active { border-color:#4a9eff; box-shadow:0 0 0 1px #4a9eff; }
+
+.btn { padding:5px 12px; border-radius:6px; border:1px solid #555; background:#2a2a2a; color:#ddd; cursor:pointer; font-size:12px; font-family:inherit; white-space:nowrap; }
+.btn:hover { background:#383838; }
+.btn-blue   { background:#1a56db; color:#fff; border-color:#1a56db; }
+.btn-blue:hover { background:#1343b0; }
+.btn-green  { background:#276749; color:#fff; border-color:#276749; }
+.btn-green:hover { background:#1f5239; }
+.btn-orange { background:#c05621; color:#fff; border-color:#c05621; }
+.btn-orange:hover { background:#9c4221; }
+.btn-purple { background:#6b46c1; color:#fff; border-color:#6b46c1; }
+.btn-purple:hover { background:#553c9a; }
+.btn-red    { background:#e53e3e; color:#fff; border-color:#e53e3e; font-size:10px; padding:2px 7px; }
+.btn-teal   { background:#2c7a7b; color:#fff; border-color:#2c7a7b; }
+.btn-teal:hover { background:#285e61; }
+.divider { width:1px; height:22px; background:#444; margin:0 3px; }
+.tip { font-size:10px; color:#666; }
+
+/* ===== 書類本体共通 ===== */
+.page-wrap { display:flex; justify-content:center; padding:20px 14px 50px; }
+.doc-paper {
+  background:#fff; width:210mm; min-height:270mm;
+  padding:11mm 13mm; box-shadow:0 4px 20px rgba(0,0,0,0.35);
+  position:relative; color:#111;
+  font-family:'MS Mincho','Yu Mincho','Hiragino Mincho ProN',serif;
+}
+.doc-paper input[type="text"],
+.doc-paper input[type="number"],
+.doc-paper textarea {
+  border:none; border-bottom:1.5px dashed #b0c4de;
+  background:#f0f7ff; font-family:inherit; font-size:inherit;
+  color:inherit; outline:none; width:100%; padding:2px 4px; border-radius:2px;
+  transition:background 0.15s, border-color 0.15s;
+  -webkit-text-fill-color: inherit;
+}
+.doc-paper input:hover, .doc-paper textarea:hover { background:#e0efff; border-bottom-color:#4a90d9; }
+.doc-paper input:focus, .doc-paper textarea:focus { background:#fff3cd; border-bottom:2px solid #f6a623; }
+.doc-paper input[type="number"] { text-align:right; }
+.field-hint { font-size:9px; color:#7ab; font-family:sans-serif; font-style:italic; display:block; margin-bottom:1px; line-height:1; }
+.doc-title { text-align:center; font-size:27px; font-weight:bold; letter-spacing:12px; margin-bottom:5mm; padding-top:1mm; }
+.doc-meta { display:flex; justify-content:flex-end; align-items:center; gap:14px; margin-bottom:4mm; font-size:12px; }
+.doc-meta input { width:150px; text-align:right; color:#111 !important; -webkit-text-fill-color:#111 !important; }
+.doc-meta .no-input { width:70px; }
+.header-row { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4mm; gap:8px; }
+.to-block { flex:1; }
+.to-name { font-size:17px; font-weight:bold; border-bottom:2px solid #222; padding-bottom:4px; margin-bottom:5px; display:flex; align-items:flex-end; gap:0; }
+.to-name input { font-size:17px; font-weight:bold; flex:1; min-width:0; }
+.to-name .onchu { font-size:10.5px; font-weight:normal; color:#333; white-space:nowrap; border:1.5px solid #555; border-radius:2px; padding:2px 7px; margin-left:8px; margin-bottom:3px; letter-spacing:3px; background:#f8f8f8; }
+.issuer-box { border:1.5px solid #333; padding:8px 10px; font-size:11px; width:265px; line-height:1.75; }
+.issuer-name-row { text-align:center; font-weight:bold; font-size:13.5px; margin-bottom:4px; }
+.issuer-row { display:grid; grid-template-columns:58px 1fr; gap:2px; align-items:baseline; margin-bottom:2px; }
+.issuer-label { font-size:10px; color:#666; white-space:nowrap; }
+.issuer-row input { width:100%; min-width:0; font-size:11px; }
+.issuer-divider { border:none; border-top:1px solid #ccc; margin:4px 0; }
+.amount-banner { display:flex; align-items:center; gap:12px; margin-bottom:4mm; font-size:13px; border-bottom:1px solid #ccc; padding-bottom:4mm; }
+.amount-banner .lbl { font-weight:bold; white-space:nowrap; font-size:14px; }
+.amount-banner .big-amount { font-size:24px; font-weight:bold; border-bottom:2px double #222; min-width:160px; text-align:right; padding-right:4px; }
+.project-row { display:flex; align-items:center; gap:6px; margin-bottom:3mm; font-size:12.5px; }
+.project-row input { flex:1; }
+table { width:100%; border-collapse:collapse; font-size:11.5px; }
+th { background:#d8d8d8; border:1px solid #888; padding:5px 5px; text-align:center; font-size:11.5px; font-weight:bold; }
+td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
+.col-no    { width:32px; }
+.col-qty   { width:48px; }
+.col-unit  { width:38px; }
+.col-price { width:72px; }
+.col-amount{ width:72px; }
+.center    { text-align:center; }
+.amount-cell { text-align:right; }
+.discount-row td { color:#c00; }
+.totals { display:flex; justify-content:flex-end; margin-top:2mm; }
+.totals-table { border-collapse:collapse; font-size:12px; min-width:240px; }
+.totals-table td { border:1px solid #bbb; padding:4px 10px; }
+.totals-table .lbl { text-align:center; background:#e8e8e8; font-weight:bold; white-space:nowrap; }
+.totals-table .val { text-align:right; min-width:110px; }
+.totals-table tr.grand td { font-weight:bold; font-size:13px; }
+.note-section { margin-top:4mm; font-size:11.5px; }
+.note-section .sec-title { font-weight:bold; margin-bottom:3px; }
+.note-section textarea { width:100%; height:42px; border:1px dashed #b0c4de !important; padding:4px; font-size:11.5px; resize:vertical; }
+.copyright { margin-top:7mm; display:flex; justify-content:space-between; align-items:center; font-size:10px; color:#888; font-family:sans-serif; letter-spacing:1px; }
+.powered-by { font-size:9px; color:#bbb; font-family:sans-serif; letter-spacing:1px; opacity:0.7; white-space:nowrap; }
+.copy-toggle-wrap {
+  display:flex; align-items:center; gap:6px;
+  font-size:11px; font-family:sans-serif; color:#888;
+  cursor:pointer; user-select:none;
+}
+.copy-toggle-wrap input[type="checkbox"] {
+  width:14px; height:14px; cursor:pointer;
+  accent-color:#4a9eff;
+  border:none !important; background:transparent !important;
+  border-bottom:none !important;
+}
+@media print {
+  .copy-toggle-wrap { display:none !important; }
+}
+.paper-cad .powered-by { color:inherit; opacity:0.4; }
+.paper-dark .powered-by { color:#aaa; opacity:0.5; }
+/* 印刷時：© 非表示ボタンは消す、powered-byは必ず表示 */
+@media print {
+  .copyright-toggle-btn { display:none !important; }
+  .copyright.hidden-copy .copy-text { display:none !important; }
+  .copyright.hidden-copy .copy-text { visibility:hidden; }
+  .powered-by { display:block !important; opacity:0.6 !important; color:#888 !important; }
+}
+
+/* 請求書専用 */
+.payment-row { display:flex; flex-direction:column; gap:5px; margin-bottom:3mm; font-size:12px; }
+.p-group { display:flex; align-items:center; gap:6px; }
+.p-label { white-space:nowrap; color:#555; font-size:11px; min-width:70px; }
+.p-group input { flex:1; min-width:0; width:100%; }
+.invoice-summary { display:flex; justify-content:flex-end; margin-top:2mm; }
+.invoice-summary table { min-width:240px; border-collapse:collapse; font-size:13px; }
+.invoice-summary .lbl { text-align:center; background:#e8e8e8; font-weight:bold; border:1px solid #bbb; padding:5px 10px; }
+.invoice-summary .val { text-align:right; border:1px solid #bbb; padding:5px 10px; font-weight:bold; }
+
+/* 領収書専用 */
+.tadashi-row { margin-bottom:5mm; font-size:13px; display:flex; align-items:center; gap:6px; }
+.tadashi-row label { white-space:nowrap; font-weight:bold; }
+.receipt-text { margin-bottom:5mm; font-size:12.5px; }
+.totals-r-wrap { display:flex; justify-content:flex-end; margin-top:2mm; }
+.totals-r { border-collapse:collapse; font-size:12.5px; min-width:260px; }
+.totals-r td { border:1px solid #bbb; padding:5px 12px; }
+.totals-r .lbl { text-align:center; background:#e8e8e8; font-weight:bold; white-space:nowrap; }
+.totals-r .val { text-align:right; min-width:120px; }
+.totals-r tr.grand td { font-weight:bold; font-size:14px; }
+.stamp-area { border:1px dashed #aaa; width:65px; height:65px; display:flex; align-items:center; justify-content:center; font-size:10px; color:#aaa; text-align:center; line-height:1.4; flex-shrink:0; }
+.footer-row { display:flex; justify-content:space-between; align-items:flex-start; margin-top:8mm; gap:12px; }
+.stamp-block { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10px; color:#888; }
+
+/* ===== 紐付けボタン ===== */
+.carry-bar {
+  background: #0d2a0d;
+  border: 1px solid #1a5c1a;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 6px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #7dcc7d;
+}
+.carry-bar .carry-label { font-weight: bold; }
+
+/* ===== インボイス管理タブ ===== */
+.invoice-mgr { padding: 20px; max-width: 1000px; margin: 0 auto; }
+.invoice-mgr h2 { font-size: 18px; color: #fff; margin-bottom: 4px; }
+.inv-subtitle { font-size: 12px; color: #888; margin-bottom: 16px; }
+
+/* 2割特例バナー */
+.tokerei-banner {
+  background: linear-gradient(135deg, #1a3a1a, #0d2a0d);
+  border: 1px solid #2a6a2a;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.tokerei-banner .t-title { font-size: 14px; font-weight: bold; color: #7dcc7d; margin-bottom: 4px; }
+.tokerei-banner .t-desc { font-size: 11.5px; color: #aaddaa; line-height: 1.6; }
+.tokerei-banner .t-deadline {
+  background: #c05621;
+  color: #fff;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 6px 14px;
+  border-radius: 6px;
+  white-space: nowrap;
+  align-self: center;
+}
+.deadline-counter { font-size: 11px; color: #f4a56a; margin-top: 4px; text-align: center; }
+
+/* 集計カード */
+.summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.s-card {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.s-card .s-label { font-size: 11px; color: #888; margin-bottom: 4px; }
+.s-card .s-val { font-size: 20px; font-weight: bold; color: #fff; }
+.s-card .s-sub { font-size: 10px; color: #666; margin-top: 2px; }
+.s-card.highlight { border-color: #4a9eff; }
+.s-card.highlight .s-val { color: #4a9eff; }
+.s-card.warn { border-color: #f6a623; }
+.s-card.warn .s-val { color: #f6a623; }
+.s-card.danger { border-color: #e53e3e; }
+.s-card.danger .s-val { color: #e53e3e; }
+.s-card.green { border-color: #48bb78; }
+.s-card.green .s-val { color: #48bb78; }
+
+/* フィルター */
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.filter-bar select, .filter-bar input {
+  background: #1a1a1a;
+  border: 1px solid #444;
+  color: #ddd;
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: inherit;
+}
+.filter-bar select:focus, .filter-bar input:focus { outline: none; border-color: #4a9eff; }
+
+/* 一覧テーブル */
+.inv-table-wrap { overflow-x: auto; }
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.inv-table th {
+  background: #1e2a3a;
+  color: #aac;
+  border: 1px solid #334;
+  padding: 7px 8px;
+  text-align: center;
+  white-space: nowrap;
+}
+.inv-table td {
+  border: 1px solid #2a3a4a;
+  padding: 6px 8px;
+  vertical-align: middle;
+  color: #ccc;
+}
+.inv-table tr:hover td { background: #1a2030; }
+.inv-table .amount { text-align: right; font-family: monospace; }
+.inv-table .center { text-align: center; }
+
+/* ステータスバッジ */
+.status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.status-unpaid  { background: #7a2a00; color: #ffaa66; }
+.status-paid    { background: #1a4a1a; color: #66dd66; }
+.status-issued  { background: #1a2a5a; color: #6699ff; }
+.status-pending { background: #4a3a00; color: #ffdd44; }
+
+/* 月別グラフ */
+.month-chart { margin-bottom: 16px; }
+.month-chart h3 { font-size: 13px; color: #aaa; margin-bottom: 8px; }
+.chart-bars { display:flex; gap:6px; align-items:flex-end; height:80px; overflow-x:auto; padding-bottom:4px; }
+.chart-col { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:36px; }
+.chart-bar { width:28px; border-radius:3px 3px 0 0; min-height:2px; transition:height 0.3s; }
+.chart-label { font-size:9px; color:#666; white-space:nowrap; }
+.chart-val { font-size:9px; color:#888; white-space:nowrap; }
+
+/* 納税計算 */
+.tax-calc-box {
+  background: #1a1a2a;
+  border: 1px solid #334;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.tax-calc-box h3 { font-size: 13px; color: #aac; margin-bottom: 10px; }
+.tax-row { display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid #2a2a3a; font-size:12px; }
+.tax-row:last-child { border-bottom:none; }
+.tax-row .t-label { color: #888; }
+.tax-row .t-val { color: #ddd; font-family:monospace; }
+.tax-row.total-row .t-label { color: #f6a623; font-weight:bold; }
+.tax-row.total-row .t-val { color: #f6a623; font-weight:bold; font-size:15px; }
+.tax-row.paid-row .t-label { color: #48bb78; }
+.tax-row.paid-row .t-val { color: #48bb78; }
+.tax-row.remain-row .t-label { color: #e53e3e; font-weight:bold; }
+.tax-row.remain-row .t-val { color: #e53e3e; font-weight:bold; font-size:14px; }
+
+/* モーダル */
+.modal-overlay {
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,0.75); z-index:1000;
+  align-items:center; justify-content:center;
+}
+.modal-overlay.open { display:flex; }
+.modal-box {
+  background:#1e2228; border:1px solid #445;
+  border-radius:10px; padding:20px 24px;
+  max-width:500px; width:90%;
+  max-height:85vh; overflow-y:auto;
+}
+.modal-box h3 { color:#fff; font-size:15px; margin-bottom:12px; }
+.modal-row { display:flex; flex-direction:column; gap:3px; margin-bottom:10px; }
+.modal-row label { font-size:11px; color:#888; }
+.modal-row input, .modal-row select, .modal-row textarea {
+  background:#111; border:1px solid #445; color:#ddd;
+  padding:6px 8px; border-radius:4px; font-size:12px; font-family:inherit;
+}
+.modal-row input:focus, .modal-row select:focus, .modal-row textarea:focus { outline:none; border-color:#4a9eff; }
+.modal-btns { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+
+/* 印刷 */
+@media print {
+  * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body { background:#fff !important; }
+  .tab-nav, .controls, .theme-bar, .carry-bar { display:none !important; }
+  .tab-content { display:block !important; }
+  .tab-content:not(.active) { display:none !important; }
+  .page-wrap { padding:0; }
+  .doc-paper,
+  .doc-paper.paper-white, .doc-paper.paper-ivory, .doc-paper.paper-cream,
+  .doc-paper.paper-sepia, .doc-paper.paper-light-blue, .doc-paper.paper-light-green,
+  .doc-paper.paper-pink, .doc-paper.paper-gray, .doc-paper.paper-dark, .doc-paper.paper-cad {
+    background:#fff !important; color:#111 !important;
+    box-shadow:none; width:100%; min-height:auto;
+  }
+  .doc-paper input, .doc-paper textarea { border:none !important; background:transparent !important; box-shadow:none !important; color:#111 !important; -webkit-text-fill-color:#111 !important; }
+  .doc-paper th { background:#d8d8d8 !important; color:#111 !important; border-color:#888 !important; }
+  .doc-paper td { border-color:#bbb !important; color:#111 !important; }
+  .doc-paper .amount-banner { background:transparent !important; }
+  .doc-paper .totals-table .lbl, .doc-paper .totals-r .lbl { background:#e8e8e8 !important; color:#111 !important; }
+  .doc-paper .issuer-box { border-color:#333 !important; }
+  .doc-paper .to-name { border-bottom-color:#222 !important; }
+  .doc-paper .to-name .onchu { border-color:#555 !important; color:#333 !important; background:#f8f8f8 !important; }
+  .doc-paper .stamp-area { border-color:#bbb !important; color:#bbb !important; }
+  .doc-paper .invoice-summary .lbl { background:#e8e8e8 !important; color:#111 !important; }
+  /* CAD文字色を印刷時に強制リセット */
+  .doc-paper.cad-cyan, .doc-paper.cad-green, .doc-paper.cad-yellow,
+  .doc-paper.cad-orange, .doc-paper.cad-white,
+  .doc-paper.paper-cad, .doc-paper.paper-cad * { color:#111 !important; -webkit-text-fill-color:#111 !important; }
+  .doc-paper.paper-cad input, .doc-paper.paper-cad textarea { color:#111 !important; -webkit-text-fill-color:#111 !important; }
+  .doc-paper.paper-cad th { background:#d8d8d8 !important; color:#111 !important; border-color:#888 !important; }
+  .doc-paper.paper-cad td { border-color:#bbb !important; color:#111 !important; }
+  .doc-paper.paper-cad .issuer-box { border-color:#333 !important; }
+  .doc-paper.paper-cad .issuer-divider { border-top-color:#ccc !important; }
+  .doc-paper.paper-cad .to-name { border-bottom-color:#222 !important; }
+  .doc-paper.paper-cad .amount-banner { border-bottom-color:#ccc !important; }
+  .doc-paper.paper-cad .note-section textarea { border-color:#ccc !important; }
+  .field-hint { display:none !important; }
+  /* 印刷時：プレースホルダー・備考ラベル・枠線を非表示 */
+  .doc-paper textarea::placeholder,
+  .doc-paper input::placeholder { color: transparent !important; }
+  .doc-paper .note-section textarea { border: none !important; }
+  .doc-paper .note-section .sec-title { display: none !important; }
+  .doc-paper .note-section.has-note .sec-title { display: block !important; }
+  .cad-color-bar { display:none !important; }
+  /* 印刷時：×ボタン・行追加フッターを非表示、最終列（削除列）を非表示 */
+  .doc-paper tfoot { display:none !important; }
+  .doc-paper .btn-red { display:none !important; background:transparent !important; }
+  .doc-paper th:last-child,
+  .doc-paper td:last-child { display:none !important; }
+  @page { size:A4; margin:10mm; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== タブナビ ===== -->
+<!-- ===== ロック画面 ===== -->
+<div class="lock-overlay" id="lock-overlay">
+  <div class="lock-box">
+    <div style="font-size:36px; margin-bottom:12px;">🔓</div>
+    <h2>製品版パスワードを入力</h2>
+    <p>製品版をご購入いただいた方は<br>パスワードを入力して全機能を解除してください。<br><br>
+    　💴 領収書<br>　📧 電子領収書<br>　📊 インボイス管理<br>　が使用可能になります。</p>
+    <input type="password" class="lock-input" id="pw-input" placeholder="パスワードを入力" onkeydown="if(event.key==='Enter')checkPW()">
+    <div class="lock-error" id="pw-error"></div>
+    <button class="lock-btn" onclick="checkPW()">🔓 解除する</button>
+    <button class="lock-btn-free" onclick="closeLock()">お試し版で続ける</button>
+  </div>
+</div>
+
+<!-- ===== トライアルバー ===== -->
+<div class="trial-bar visible" id="trial-bar">
+  <span class="t-label">🆓 お試し版</span>
+  <span>領収書・電子領収書・インボイス管理は製品版のみ</span>
+  <button class="unlock-btn" onclick="openLock()">🔓 製品版を解除</button>
+</div>
+
+<div class="tab-nav">
+  <button class="tab-btn active" data-tab="guide" onclick="switchTab('guide')">📖 使い方</button>
+  <button class="tab-btn" data-tab="estimate" onclick="switchTab('estimate')">📋 見積書</button>
+  <button class="tab-btn" data-tab="invoice" id="tabBtn-invoice" onclick="switchTab('invoice')">🧾 請求書</button>
+  <button class="tab-btn locked" data-tab="receipt" id="tabBtn-receipt" onclick="tryLockedTab('receipt')">💴 領収書 🔒</button>
+  <button class="tab-btn locked" data-tab="ereceipt" id="tabBtn-ereceipt" onclick="tryLockedTab('ereceipt')">📧 電子領収書 🔒</button>
+  <button class="tab-btn locked" data-tab="mgr" id="tabBtn-mgr" onclick="tryLockedTab('mgr')">📊 インボイス管理 🔒 <span class="badge" id="mgr-badge">0</span></button>
+</div>
+
+<!-- ========================================================
+     TAB 0: 使い方ガイド
+     ======================================================== -->
+<div class="tab-content active" id="content-guide">
+<div style="max-width:800px; margin:0 auto; padding:30px 20px;">
+
+  <!-- ヘッダー -->
+  <div style="text-align:center; margin-bottom:32px;">
+    <div style="font-size:36px; margin-bottom:8px;">🧾</div>
+    <h1 style="font-size:24px; font-weight:bold; color:#fff; letter-spacing:2px; margin-bottom:8px;">インボイス統合管理アプリ</h1>
+    <p style="color:#888; font-size:13px;">見積書・請求書・領収書・電子領収書・インボイス管理をワンアプリで完結</p>
+    <div style="display:inline-block; background:#1a3a1a; border:1px solid #2a6a2a; border-radius:6px; padding:6px 18px; margin-top:10px; font-size:12px; color:#7dcc7d;">
+      ✅ インボイス制度（2割特例）対応　／　印刷・PDF出力対応　／　データ保存・読込対応
+    </div>
+  </div>
+
+  <!-- 基本フロー -->
+  <div style="background:#1a1a1a; border:1px solid #333; border-radius:10px; padding:20px; margin-bottom:20px;">
+    <h2 style="font-size:15px; color:#4a9eff; margin-bottom:14px;">📌 基本の使い方フロー</h2>
+    <div style="display:flex; gap:0; align-items:center; flex-wrap:wrap; justify-content:center;">
+      <div style="text-align:center; padding:12px 16px; background:#1e2a3a; border-radius:8px; min-width:110px;">
+        <div style="font-size:22px;">📋</div>
+        <div style="font-size:12px; color:#fff; margin-top:4px; font-weight:bold;">見積書を作成</div>
+        <div style="font-size:10px; color:#666; margin-top:2px;">明細・金額を入力</div>
+      </div>
+      <div style="color:#4a9eff; font-size:20px; padding:0 8px;">→</div>
+      <div style="text-align:center; padding:12px 16px; background:#1e2a3a; border-radius:8px; min-width:110px;">
+        <div style="font-size:22px;">🧾</div>
+        <div style="font-size:12px; color:#fff; margin-top:4px; font-weight:bold;">請求書を作成</div>
+        <div style="font-size:10px; color:#666; margin-top:2px;">見積から自動引継ぎ</div>
+      </div>
+      <div style="color:#4a9eff; font-size:20px; padding:0 8px;">→</div>
+      <div style="text-align:center; padding:12px 16px; background:#1e2a3a; border-radius:8px; min-width:110px;">
+        <div style="font-size:22px;">💴</div>
+        <div style="font-size:12px; color:#fff; margin-top:4px; font-weight:bold;">領収書を発行</div>
+        <div style="font-size:10px; color:#666; margin-top:2px;">請求から自動引継ぎ</div>
+      </div>
+      <div style="color:#4a9eff; font-size:20px; padding:0 8px;">→</div>
+      <div style="text-align:center; padding:12px 16px; background:#1e2a3a; border-radius:8px; min-width:110px;">
+        <div style="font-size:22px;">📊</div>
+        <div style="font-size:12px; color:#fff; margin-top:4px; font-weight:bold;">インボイス管理</div>
+        <div style="font-size:10px; color:#666; margin-top:2px;">納税額を自動計算</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- タブ説明 -->
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px;">
+    <div style="background:#1a1a1a; border:1px solid #333; border-radius:8px; padding:16px;">
+      <div style="font-size:14px; font-weight:bold; color:#fff; margin-bottom:8px;">📋 見積書</div>
+      <ul style="font-size:12px; color:#aaa; line-height:2; padding-left:16px;">
+        <li>発行者情報・宛先を入力</li>
+        <li>明細行を自由に追加・削除</li>
+        <li>小計・消費税・合計を自動計算</li>
+        <li>「→ 請求書を作成」で内容を引継ぎ</li>
+        <li>💾 JSONで保存・📂 読み込み対応</li>
+      </ul>
+    </div>
+    <div style="background:#1a1a1a; border:1px solid #333; border-radius:8px; padding:16px;">
+      <div style="font-size:14px; font-weight:bold; color:#fff; margin-bottom:8px;">🧾 請求書</div>
+      <ul style="font-size:12px; color:#aaa; line-height:2; padding-left:16px;">
+        <li>見積書から明細・金額を自動引継ぎ</li>
+        <li>支払期限・振込先を入力</li>
+        <li>「→ 領収書を作成」で内容を引継ぎ</li>
+        <li>💾 JSONで保存・📂 読み込み対応</li>
+      </ul>
+    </div>
+    <div style="background:#1a1a1a; border:1px solid #333; border-radius:8px; padding:16px;">
+      <div style="font-size:14px; font-weight:bold; color:#fff; margin-bottom:8px;">💴 領収書　／　📧 電子領収書</div>
+      <ul style="font-size:12px; color:#aaa; line-height:2; padding-left:16px;">
+        <li>請求書から金額・宛先を自動引継ぎ</li>
+        <li>電子領収書は<span style="color:#7dcc7d;">収入印紙不要</span></li>
+        <li>「📊 インボイス管理に登録」で即登録</li>
+        <li>💾 JSONで保存・📂 読み込み対応</li>
+      </ul>
+    </div>
+    <div style="background:#1a1a1a; border:1px solid #333; border-radius:8px; padding:16px;">
+      <div style="font-size:14px; font-weight:bold; color:#fff; margin-bottom:8px;">📊 インボイス管理</div>
+      <ul style="font-size:12px; color:#aaa; line-height:2; padding-left:16px;">
+        <li>入金ステータス管理（未払い・入金済み）</li>
+        <li><span style="color:#7dcc7d;">2割特例</span>での納税額を自動計算</li>
+        <li>月別売上グラフで収入を可視化</li>
+        <li>手動追加・編集・削除対応</li>
+        <li>一覧をJSONで書き出し・読み込み</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- データ保存のすすめ -->
+  <div style="background:#1a2a1a; border:1px solid #2a5a2a; border-radius:8px; padding:16px; margin-bottom:20px;">
+    <h2 style="font-size:14px; color:#7dcc7d; margin-bottom:10px;">💾 データ保存について（重要）</h2>
+    <p style="font-size:12px; color:#aaa; line-height:1.9;">
+      このアプリはブラウザ上で動作するため、<span style="color:#f6a623;">ブラウザのデータを消去するとインボイス管理のデータが消えます。</span><br>
+      以下の運用をおすすめします：</p>
+    <ul style="font-size:12px; color:#aaa; line-height:2; padding-left:16px; margin-top:8px;">
+      <li>書類を作成したら <strong style="color:#fff;">💾 JSON保存</strong> でファイルを書き出す</li>
+      <li>PCに <strong style="color:#fff;">年度別・取引先別</strong> のフォルダを作って保管</li>
+      <li>Google Drive や Dropbox に同期するとバックアップにもなる</li>
+      <li>インボイス管理タブの <strong style="color:#fff;">「💾 一覧書き出し」</strong> も定期的に実行</li>
+    </ul>
+    <div style="margin-top:12px; background:#2a1a00; border:1px solid #c05621; border-radius:6px; padding:10px 14px; font-size:12px; color:#f4a56a; line-height:1.8;">
+      🔓 <strong>製品版パスワードについて</strong><br>
+      パスワードを一度入力すると次回以降は自動で解除されます。<br>
+      ただし、<span style="color:#ff9933; font-weight:bold;">ブラウザのキャッシュ・履歴を全消去した場合はリセット</span>されます。<br>
+      その際はもう一度パスワードを入力してください。<br>
+      パスワードはご購入時にお知らせしたものをご使用ください。
+    </div>
+    <p style="display:none;">
+    </p>
+    <ul style="font-size:12px; color:#aaa; line-height:2; padding-left:16px; margin-top:8px;">
+      <li>書類を作成したら <strong style="color:#fff;">💾 JSON保存</strong> でファイルを書き出す</li>
+      <li>PCに <strong style="color:#fff;">年度別・取引先別</strong> のフォルダを作って保管</li>
+      <li>Google Drive や Dropbox に同期するとバックアップにもなる</li>
+      <li>インボイス管理タブの <strong style="color:#fff;">「💾 一覧書き出し」</strong> も定期的に実行</li>
+    </ul>
+  </div>
+
+  <!-- 用紙カラー・CAD -->
+  <div style="background:#1a1a1a; border:1px solid #333; border-radius:8px; padding:16px; margin-bottom:20px;">
+    <h2 style="font-size:14px; color:#4a9eff; margin-bottom:10px;">🎨 用紙カラー・CAD風モードについて</h2>
+    <p style="font-size:12px; color:#aaa; line-height:1.9;">
+      各書類タブの上部に <strong style="color:#fff;">用紙カラー</strong> ボタンがあります。白・象牙・クリーム・水色・薄緑・桜・灰・黒・<span style="color:#00e5ff;">CAD風</span> から選択できます。<br>
+      CAD風を選ぶと <strong style="color:#00e5ff;">文字色（シアン・グリーン・イエロー・オレンジ・ホワイト）</strong> を切り替えられます。<br>
+      <span style="color:#7dcc7d;">🖨 印刷・PDF出力時は自動的に白背景・黒文字に変換されます。</span>
+    </p>
+  </div>
+
+  <!-- スタートボタン -->
+  <div style="text-align:center; margin-top:28px;">
+    <button onclick="switchTab('estimate')" style="background:#1a56db; color:#fff; border:none; border-radius:8px; padding:14px 40px; font-size:15px; font-family:inherit; cursor:pointer; letter-spacing:1px;">
+      📋 さっそく使ってみる →
+    </button>
+  </div>
+
+  <div style="text-align:center; margin-top:20px; font-size:11px; color:#444;">
+    © YUSHIRO STUDIO　｜　本アプリはHTML単体ファイルで動作します
+  </div>
+</div>
+</div>
+
+<!-- ========================================================
+     TAB 1: 見積書
+     ======================================================== -->
+<div class="tab-content" id="content-estimate">
+
+  <!-- 用紙カラーバー -->
+  <div class="theme-bar">
+    <span>📄 用紙：</span>
+    <button class="paper-btn active" data-doc="estimate" data-paper="paper-white" onclick="setPaper('estimate',this)" style="background:#fff;border-color:#ccc;" title="白"></button>
+    <button class="paper-btn" data-doc="estimate" data-paper="paper-ivory" onclick="setPaper('estimate',this)" style="background:#fffef0;" title="ナチュラル"></button>
+    <button class="paper-btn" data-doc="estimate" data-paper="paper-cream" onclick="setPaper('estimate',this)" style="background:#fef9e7;" title="クリーム"></button>
+    <button class="paper-btn" data-doc="estimate" data-paper="paper-sepia" onclick="setPaper('estimate',this)" style="background:#f5e6c8;" title="セピア"></button>
+    <button class="paper-btn" data-doc="estimate" data-paper="paper-light-blue" onclick="setPaper('estimate',this)" style="background:#eef6ff;" title="水色"></button>
+    <button class="paper-btn" data-doc="estimate" data-paper="paper-light-green" onclick="setPaper('estimate',this)" style="background:#f0faf2;" title="薄緑"></button>
+    <button class="paper-btn" data-doc="estimate" data-paper="paper-pink" onclick="setPaper('estimate',this)" style="background:#fff0f3;" title="桜"></button>
+    <button class="paper-btn" data-doc="estimate" data-paper="paper-gray" onclick="setPaper('estimate',this)" style="background:#f2f2f2;" title="灰"></button>
+    <button class="paper-btn" data-doc="estimate" data-paper="paper-dark" onclick="setPaper('estimate',this)" style="background:#1e2228;" title="黒"></button>
+    <button class="paper-btn paper-btn-cad" data-doc="estimate" data-paper="paper-cad" onclick="setPaper('estimate',this)" style="background:linear-gradient(135deg,#0d1b2a,#00e5ff33);" title="CAD">CAD</button>
+  </div>
+  <div class="cad-color-bar" id="cad-bar-estimate">
+    <span>✏️ 文字色：</span>
+    <button class="cad-color-btn active" data-doc="estimate" data-cad="cad-cyan"   onclick="setCadColor('estimate',this)" style="background:#00e5ff;" title="シアン"></button>
+    <button class="cad-color-btn" data-doc="estimate" data-cad="cad-green"  onclick="setCadColor('estimate',this)" style="background:#39ff88;" title="グリーン"></button>
+    <button class="cad-color-btn" data-doc="estimate" data-cad="cad-yellow" onclick="setCadColor('estimate',this)" style="background:#ffe44d;" title="イエロー"></button>
+    <button class="cad-color-btn" data-doc="estimate" data-cad="cad-orange" onclick="setCadColor('estimate',this)" style="background:#ff9933;" title="オレンジ"></button>
+    <button class="cad-color-btn" data-doc="estimate" data-cad="cad-white"  onclick="setCadColor('estimate',this)" style="background:#e8eaf0;" title="ホワイト"></button>
+  </div>
+
+  <!-- 操作バー -->
+  <div class="controls">
+    <h2>📋 見積書</h2>
+    <div class="divider"></div>
+    <button class="btn btn-blue" onclick="window.print()">🖨 印刷</button>
+    <button class="btn btn-orange" onclick="saveDoc('estimate')">💾 保存</button>
+    <button class="btn btn-purple" onclick="document.getElementById('load-est').click()">📂 読込</button>
+    <input type="file" id="load-est" accept=".json" style="display:none" onchange="loadDoc('estimate',this)">
+    <button class="btn" onclick="clearDoc('estimate')">🗑 クリア</button>
+    <div class="divider"></div>
+    <label class="copy-toggle-wrap"><input type="checkbox" id="est-copy-chk" checked onchange="toggleCopyChk('est', this)"> © 表示</label>
+    <div class="divider"></div>
+    <button class="btn btn-teal" onclick="carryToInvoice()">→ 請求書を作成</button>
+  </div>
+
+  <div class="page-wrap">
+  <div class="doc-paper paper-white" id="doc-estimate">
+
+    <div class="doc-title">見　積　書</div>
+
+    <div class="doc-meta">
+      <span style="font-size:12px;">No.</span>
+      <input type="text" id="est-no" value="1" class="no-input" style="width:60px;">
+      <input type="text" id="est-date" value="" placeholder="令和8年○月○日" style="width:150px; text-align:right; color:#111 !important;">
+    </div>
+
+    <div class="header-row">
+      <div class="to-block">
+        <span class="field-hint">宛先（会社名）</span>
+        <div class="to-name">
+          <input type="text" id="est-to" value="" placeholder="宛先を入力">
+          <span class="onchu">御中</span>
+        </div>
+        <div style="font-size:12.5px; margin-top:5px;">下記の通りお見積り申しあげます。</div>
+      </div>
+      <div class="issuer-box">
+        <span class="field-hint" style="text-align:center;display:block;">発行者情報</span>
+        <div class="issuer-name-row"><input type="text" id="est-iname" value="山田　太郎" style="text-align:center;font-size:13.5px;font-weight:bold;"></div>
+        <div class="issuer-row"><span class="issuer-label">〒</span><input type="text" id="est-izip" value="000-0000"></div>
+        <div class="issuer-row"><span class="issuer-label">住所</span><input type="text" id="est-iaddr" value="○○市○○町1丁目2番3号"></div>
+        <div class="issuer-row"><span class="issuer-label">TEL</span><input type="text" id="est-itel" value="000-000-0000"></div>
+        <hr class="issuer-divider">
+        <div class="issuer-row"><span class="issuer-label">銀行名</span><input type="text" id="est-bank" value="○○銀行　○○支店"></div>
+        <div class="issuer-row"><span class="issuer-label">口座種別</span><input type="text" id="est-btype" value="普通　口座番号　0000000"></div>
+        <div class="issuer-row"><span class="issuer-label">口座名義</span><input type="text" id="est-bholder" value="ヤマダ タロウ"></div>
+        <div class="issuer-row" style="font-size:10px;"><span class="issuer-label" style="font-size:10px;">インボイス</span><input type="text" id="est-invno" value="T0000000000000" style="font-size:10px;"></div>
+      </div>
+    </div>
+
+    <div class="amount-banner">
+      <span class="lbl">見積金額</span>
+      <span class="big-amount" id="est-display">¥0</span>
+      <span style="font-size:12px;">（税込）</span>
+    </div>
+
+    <div class="project-row">
+      <span style="white-space:nowrap;font-size:12.5px;">案件名：</span>
+      <input type="text" id="est-project" value="" placeholder="案件名を入力">
+    </div>
+
+    <table>
+      <thead><tr>
+        <th class="col-no">NO.</th><th>摘　　要</th>
+        <th class="col-qty">数量</th><th class="col-unit">単位</th>
+        <th class="col-price">単価</th><th class="col-amount">金額</th>
+        <th>備考</th><th style="width:22px;"></th>
+      </tr></thead>
+      <tbody id="est-body"></tbody>
+      <tfoot><tr><td colspan="8" style="text-align:center;border:none;padding:5px;">
+        <button class="btn" onclick="addRow('est')" style="font-size:11px;padding:3px 14px;">＋ 行を追加</button>
+      </td></tr></tfoot>
+    </table>
+
+    <div class="totals">
+      <table class="totals-table">
+        <tr><td class="lbl">小　計</td><td class="val" id="est-sub">0</td></tr>
+        <tr><td class="lbl">消費税（10%）</td><td class="val" id="est-tax">0</td></tr>
+        <tr class="grand"><td class="lbl">合　計</td><td class="val" id="est-total">0</td></tr>
+      </table>
+    </div>
+
+    <div class="note-section">
+      <div class="sec-title">備考</div>
+      <textarea id="est-note" placeholder="備考・特記事項を入力"></textarea>
+    </div>
+    <div class="copyright" id="est-copyright">
+      <span class="copy-text">© <input type="text" id="est-copy" value="YUSHIRO STUDIO" style="width:130px; font-size:10px; color:inherit; -webkit-text-fill-color:inherit; font-family:sans-serif; letter-spacing:1px;"></span>
+      <span class="powered-by">Powered by YUSHIRO STUDIO</span>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     TAB 2: 請求書
+     ======================================================== -->
+<div class="tab-content" id="content-invoice">
+
+  <div class="theme-bar">
+    <span>📄 用紙：</span>
+    <button class="paper-btn active" data-doc="invoice" data-paper="paper-white" onclick="setPaper('invoice',this)" style="background:#fff;border-color:#ccc;" title="白"></button>
+    <button class="paper-btn" data-doc="invoice" data-paper="paper-ivory" onclick="setPaper('invoice',this)" style="background:#fffef0;" title="ナチュラル"></button>
+    <button class="paper-btn" data-doc="invoice" data-paper="paper-cream" onclick="setPaper('invoice',this)" style="background:#fef9e7;" title="クリーム"></button>
+    <button class="paper-btn" data-doc="invoice" data-paper="paper-sepia" onclick="setPaper('invoice',this)" style="background:#f5e6c8;" title="セピア"></button>
+    <button class="paper-btn" data-doc="invoice" data-paper="paper-light-blue" onclick="setPaper('invoice',this)" style="background:#eef6ff;" title="水色"></button>
+    <button class="paper-btn" data-doc="invoice" data-paper="paper-light-green" onclick="setPaper('invoice',this)" style="background:#f0faf2;" title="薄緑"></button>
+    <button class="paper-btn" data-doc="invoice" data-paper="paper-pink" onclick="setPaper('invoice',this)" style="background:#fff0f3;" title="桜"></button>
+    <button class="paper-btn" data-doc="invoice" data-paper="paper-gray" onclick="setPaper('invoice',this)" style="background:#f2f2f2;" title="灰"></button>
+    <button class="paper-btn" data-doc="invoice" data-paper="paper-dark" onclick="setPaper('invoice',this)" style="background:#1e2228;" title="黒"></button>
+    <button class="paper-btn paper-btn-cad" data-doc="invoice" data-paper="paper-cad" onclick="setPaper('invoice',this)" style="background:linear-gradient(135deg,#0d1b2a,#00e5ff33);" title="CAD">CAD</button>
+  </div>
+  <div class="cad-color-bar" id="cad-bar-invoice">
+    <span>✏️ 文字色：</span>
+    <button class="cad-color-btn active" data-doc="invoice" data-cad="cad-cyan"   onclick="setCadColor('invoice',this)" style="background:#00e5ff;" title="シアン"></button>
+    <button class="cad-color-btn" data-doc="invoice" data-cad="cad-green"  onclick="setCadColor('invoice',this)" style="background:#39ff88;" title="グリーン"></button>
+    <button class="cad-color-btn" data-doc="invoice" data-cad="cad-yellow" onclick="setCadColor('invoice',this)" style="background:#ffe44d;" title="イエロー"></button>
+    <button class="cad-color-btn" data-doc="invoice" data-cad="cad-orange" onclick="setCadColor('invoice',this)" style="background:#ff9933;" title="オレンジ"></button>
+    <button class="cad-color-btn" data-doc="invoice" data-cad="cad-white"  onclick="setCadColor('invoice',this)" style="background:#e8eaf0;" title="ホワイト"></button>
+  </div>
+
+  <div class="controls">
+    <h2>🧾 請求書</h2>
+    <div class="divider"></div>
+    <button class="btn btn-blue" onclick="window.print()">🖨 印刷</button>
+    <button class="btn btn-orange" onclick="saveDoc('invoice')">💾 保存</button>
+    <button class="btn btn-purple" onclick="document.getElementById('load-inv').click()">📂 読込</button>
+    <input type="file" id="load-inv" accept=".json" style="display:none" onchange="loadDoc('invoice',this)">
+    <button class="btn" onclick="clearDoc('invoice')">🗑 クリア</button>
+    <div class="divider"></div>
+    <label class="copy-toggle-wrap"><input type="checkbox" id="inv-copy-chk" checked onchange="toggleCopyChk('inv', this)"> © 表示</label>
+    <div class="divider"></div>
+    <button class="btn btn-teal" onclick="carryToReceipt()">→ 領収書を作成</button>
+  </div>
+
+  <!-- 見積から引き継ぎバー -->
+  <div class="carry-bar" id="inv-carry-bar" style="display:none; margin:0 14px;">
+    <span class="carry-label">🔗 見積書から引き継ぎ：</span>
+    <span id="inv-carry-label"></span>
+  </div>
+
+  <div class="page-wrap">
+  <div class="doc-paper paper-white" id="doc-invoice">
+
+    <div class="doc-title">請　求　書</div>
+
+    <div class="doc-meta">
+      <span style="font-size:12px;">No.</span>
+      <input type="text" id="inv-no" value="1" class="no-input" style="width:60px;">
+      <input type="text" id="inv-date" value="" placeholder="令和8年○月○日" style="width:150px;text-align:right;color:#111 !important;">
+    </div>
+
+    <div class="header-row">
+      <div class="to-block">
+        <span class="field-hint">宛先（会社名）</span>
+        <div class="to-name">
+          <input type="text" id="inv-to" value="" placeholder="宛先を入力">
+          <span class="onchu">御中</span>
+        </div>
+        <div style="font-size:12.5px;margin-top:5px;">下記の通りご請求申しあげます。</div>
+      </div>
+      <div class="issuer-box">
+        <span class="field-hint" style="text-align:center;display:block;">発行者情報</span>
+        <div class="issuer-name-row"><input type="text" id="inv-iname" value="山田　太郎" style="text-align:center;font-size:13.5px;font-weight:bold;"></div>
+        <div class="issuer-row"><span class="issuer-label">〒</span><input type="text" id="inv-izip" value="000-0000"></div>
+        <div class="issuer-row"><span class="issuer-label">住所</span><input type="text" id="inv-iaddr" value="○○市○○町1丁目2番3号"></div>
+        <div class="issuer-row"><span class="issuer-label">TEL</span><input type="text" id="inv-itel" value="000-000-0000"></div>
+        <hr class="issuer-divider">
+        <div class="issuer-row"><span class="issuer-label">銀行名</span><input type="text" id="inv-bank" value="○○銀行　○○支店"></div>
+        <div class="issuer-row"><span class="issuer-label">口座種別</span><input type="text" id="inv-btype" value="普通　口座番号　0000000"></div>
+        <div class="issuer-row"><span class="issuer-label">口座名義</span><input type="text" id="inv-bholder" value="ヤマダ タロウ"></div>
+        <div class="issuer-row" style="font-size:10px;"><span class="issuer-label" style="font-size:10px;">インボイス</span><input type="text" id="inv-invno" value="T0000000000000" style="font-size:10px;"></div>
+      </div>
+    </div>
+
+    <div class="amount-banner">
+      <span class="lbl">当月御請求金額</span>
+      <span class="big-amount" id="inv-display">¥0</span>
+      <span style="font-size:12px;">（税込）</span>
+    </div>
+
+    <div class="payment-row">
+      <div class="p-group">
+        <span class="p-label">お支払い期限</span>
+        <input type="text" id="inv-deadline" value="" placeholder="令和8年○月○日">
+      </div>
+      <div class="p-group">
+        <span class="p-label">お振込先</span>
+        <input type="text" id="inv-paybank" value="○○銀行　○○支店　普通　0000000　ヤマダ タロウ">
+      </div>
+    </div>
+
+    <div class="project-row">
+      <span style="white-space:nowrap;font-size:12.5px;">件名：</span>
+      <input type="text" id="inv-project" value="" placeholder="件名を入力">
+    </div>
+
+    <table>
+      <thead><tr>
+        <th class="col-no">NO.</th><th>摘　　要</th>
+        <th class="col-qty">数量</th><th class="col-unit">単位</th>
+        <th class="col-price">単価</th><th class="col-amount">金額</th>
+        <th>備考</th><th style="width:22px;"></th>
+      </tr></thead>
+      <tbody id="inv-body"></tbody>
+      <tfoot><tr><td colspan="8" style="text-align:center;border:none;padding:5px;">
+        <button class="btn" onclick="addRow('inv')" style="font-size:11px;padding:3px 14px;">＋ 行を追加</button>
+      </td></tr></tfoot>
+    </table>
+
+    <div class="totals">
+      <table class="totals-table">
+        <tr><td class="lbl">小　計</td><td class="val" id="inv-sub">0</td></tr>
+        <tr><td class="lbl">消費税（10%）</td><td class="val" id="inv-tax">0</td></tr>
+        <tr class="grand"><td class="lbl">合　計</td><td class="val" id="inv-total">0</td></tr>
+      </table>
+    </div>
+
+    <div class="invoice-summary">
+      <table>
+        <tr><td class="lbl">当月ご請求金額</td><td class="val" id="inv-summary">0</td></tr>
+      </table>
+    </div>
+
+    <div class="note-section">
+      <div class="sec-title">備考</div>
+      <textarea id="inv-note" placeholder="備考・特記事項を入力"></textarea>
+    </div>
+    <div class="copyright" id="inv-copyright">
+      <span class="copy-text">© <input type="text" id="inv-copy" value="YUSHIRO STUDIO" style="width:130px; font-size:10px; color:inherit; -webkit-text-fill-color:inherit; font-family:sans-serif; letter-spacing:1px;"></span>
+      <span class="powered-by">Powered by YUSHIRO STUDIO</span>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     TAB 3: 領収書
+     ======================================================== -->
+<div class="tab-content" id="content-receipt">
+
+  <div class="theme-bar">
+    <span>📄 用紙：</span>
+    <button class="paper-btn active" data-doc="receipt" data-paper="paper-white" onclick="setPaper('receipt',this)" style="background:#fff;border-color:#ccc;" title="白"></button>
+    <button class="paper-btn" data-doc="receipt" data-paper="paper-ivory" onclick="setPaper('receipt',this)" style="background:#fffef0;" title="ナチュラル"></button>
+    <button class="paper-btn" data-doc="receipt" data-paper="paper-cream" onclick="setPaper('receipt',this)" style="background:#fef9e7;" title="クリーム"></button>
+    <button class="paper-btn" data-doc="receipt" data-paper="paper-sepia" onclick="setPaper('receipt',this)" style="background:#f5e6c8;" title="セピア"></button>
+    <button class="paper-btn" data-doc="receipt" data-paper="paper-light-blue" onclick="setPaper('receipt',this)" style="background:#eef6ff;" title="水色"></button>
+    <button class="paper-btn" data-doc="receipt" data-paper="paper-light-green" onclick="setPaper('receipt',this)" style="background:#f0faf2;" title="薄緑"></button>
+    <button class="paper-btn" data-doc="receipt" data-paper="paper-pink" onclick="setPaper('receipt',this)" style="background:#fff0f3;" title="桜"></button>
+    <button class="paper-btn" data-doc="receipt" data-paper="paper-gray" onclick="setPaper('receipt',this)" style="background:#f2f2f2;" title="灰"></button>
+    <button class="paper-btn paper-btn-cad" data-doc="receipt" data-paper="paper-cad" onclick="setPaper('receipt',this)" style="background:linear-gradient(135deg,#0d1b2a,#00e5ff33);" title="CAD">CAD</button>
+    <button class="paper-btn" data-doc="receipt" data-paper="paper-dark" onclick="setPaper('receipt',this)" style="background:#1e2228;" title="黒"></button>
+  </div>
+  <div class="cad-color-bar" id="cad-bar-receipt">
+    <span>✏️ 文字色：</span>
+    <button class="cad-color-btn active" data-doc="receipt" data-cad="cad-cyan"   onclick="setCadColor('receipt',this)" style="background:#00e5ff;" title="シアン"></button>
+    <button class="cad-color-btn" data-doc="receipt" data-cad="cad-green"  onclick="setCadColor('receipt',this)" style="background:#39ff88;" title="グリーン"></button>
+    <button class="cad-color-btn" data-doc="receipt" data-cad="cad-yellow" onclick="setCadColor('receipt',this)" style="background:#ffe44d;" title="イエロー"></button>
+    <button class="cad-color-btn" data-doc="receipt" data-cad="cad-orange" onclick="setCadColor('receipt',this)" style="background:#ff9933;" title="オレンジ"></button>
+    <button class="cad-color-btn" data-doc="receipt" data-cad="cad-white"  onclick="setCadColor('receipt',this)" style="background:#e8eaf0;" title="ホワイト"></button>
+  </div>
+
+  <div class="controls">
+    <h2>💴 領収書</h2>
+    <div class="divider"></div>
+    <button class="btn btn-blue" onclick="window.print()">🖨 印刷</button>
+    <button class="btn btn-orange" onclick="saveDoc('receipt')">💾 保存</button>
+    <button class="btn btn-purple" onclick="document.getElementById('load-rec').click()">📂 読込</button>
+    <input type="file" id="load-rec" accept=".json" style="display:none" onchange="loadDoc('receipt',this)">
+    <button class="btn" onclick="clearDoc('receipt')">🗑 クリア</button>
+    <div class="divider"></div>
+    <label class="copy-toggle-wrap"><input type="checkbox" id="receipt-copy-chk" checked onchange="toggleCopyChk('receipt', this)"> © 表示</label>
+    <div class="divider"></div>
+    <button class="btn btn-green" onclick="registerToMgr()">📊 インボイス管理に登録</button>
+  </div>
+
+  <!-- 請求書から引き継ぎバー -->
+  <div class="carry-bar" id="rec-carry-bar" style="display:none; margin:0 14px;">
+    <span class="carry-label">🔗 請求書から引き継ぎ：</span>
+    <span id="rec-carry-label"></span>
+  </div>
+
+  <div class="page-wrap">
+  <div class="doc-paper paper-white" id="doc-receipt">
+
+    <div class="doc-title">領　収　書</div>
+
+    <div class="doc-meta">
+      <span style="font-size:12px;">No.</span>
+      <input type="text" id="rec-no" value="1" class="no-input" style="width:60px;">
+      <input type="text" id="rec-date" value="" placeholder="令和8年○月○日" style="width:150px;text-align:right;color:#111 !important;">
+    </div>
+
+    <div class="header-row">
+      <div class="to-block">
+        <span class="field-hint">宛先（会社名）</span>
+        <div class="to-name">
+          <input type="text" id="rec-to" value="" placeholder="宛先を入力">
+          <span class="onchu">御中</span>
+        </div>
+      </div>
+      <div class="issuer-box">
+        <span class="field-hint" style="text-align:center;display:block;">発行者情報</span>
+        <div class="issuer-name-row"><input type="text" id="rec-iname" value="山田　太郎" style="text-align:center;font-size:13.5px;font-weight:bold;"></div>
+        <div class="issuer-row"><span class="issuer-label">〒</span><input type="text" id="rec-izip" value="000-0000"></div>
+        <div class="issuer-row"><span class="issuer-label">住所</span><input type="text" id="rec-iaddr" value="○○市○○町1丁目2番3号"></div>
+        <div class="issuer-row"><span class="issuer-label">TEL</span><input type="text" id="rec-itel" value="000-000-0000"></div>
+        <hr class="issuer-divider">
+        <div class="issuer-row" style="font-size:10px;"><span class="issuer-label" style="font-size:10px;">インボイス</span><input type="text" id="rec-invno" value="T0000000000000" style="font-size:10px;"></div>
+      </div>
+    </div>
+
+    <div class="amount-banner">
+      <span class="lbl">金　額</span>
+      <span class="big-amount" id="rec-display">¥0</span>
+      <span style="font-size:12px;">（税込）</span>
+    </div>
+
+    <div class="tadashi-row">
+      <label>但、</label>
+      <input type="text" id="rec-tadashi" value="" placeholder="但し書きを入力">
+    </div>
+    <div class="receipt-text">上記正に領収いたしました。</div>
+
+    <div class="totals-r-wrap">
+      <table class="totals-r">
+        <tr><td class="lbl">内　訳</td><td colspan="2" class="auto-calc-cell">（自動計算）</td></tr>
+        <tr><td class="lbl">税抜金額</td><td class="val"><input type="number" id="rec-ex" value="0" oninput="recalcReceipt()" style="width:110px;"></td></tr>
+        <tr><td class="lbl">消費税率</td><td class="val" style="display:flex;align-items:center;gap:4px;border:none;padding:3px 12px;">
+          <input type="number" id="rec-rate" value="10" oninput="recalcReceipt()" style="width:50px;"><span style="font-size:11px;">%</span>
+        </td></tr>
+        <tr><td class="lbl">消費税等</td><td class="val" id="rec-taxval">0</td></tr>
+        <tr class="grand"><td class="lbl">合　計（税込）</td><td class="val" id="rec-total">0</td></tr>
+      </table>
+    </div>
+
+    <div class="footer-row">
+      <div class="stamp-block">
+        <div class="stamp-area">収入<br>印紙</div>
+        <span>（5万円以上に貼付）</span>
+      </div>
+      <div class="note-section" style="flex:1;margin-top:0;">
+        <div class="sec-title">備考</div>
+        <textarea id="rec-note" placeholder="備考・特記事項を入力"></textarea>
+      </div>
+    </div>
+    <div class="copyright" id="receipt-copyright">
+      <span class="copy-text">© <input type="text" id="rec-copy" value="YUSHIRO STUDIO" style="width:130px; font-size:10px; color:inherit; -webkit-text-fill-color:inherit; font-family:sans-serif; letter-spacing:1px;"></span>
+      <span class="powered-by">Powered by YUSHIRO STUDIO</span>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     TAB 電子領収書
+     ======================================================== -->
+<div class="tab-content" id="content-ereceipt">
+
+  <div class="theme-bar">
+    <span>📄 用紙：</span>
+    <button class="paper-btn active" data-doc="ereceipt" data-paper="paper-white" onclick="setPaper('ereceipt',this)" style="background:#fff;border-color:#ccc;" title="白"></button>
+    <button class="paper-btn" data-doc="ereceipt" data-paper="paper-ivory" onclick="setPaper('ereceipt',this)" style="background:#fffef0;" title="ナチュラル"></button>
+    <button class="paper-btn" data-doc="ereceipt" data-paper="paper-cream" onclick="setPaper('ereceipt',this)" style="background:#fef9e7;" title="クリーム"></button>
+    <button class="paper-btn" data-doc="ereceipt" data-paper="paper-sepia" onclick="setPaper('ereceipt',this)" style="background:#f5e6c8;" title="セピア"></button>
+    <button class="paper-btn" data-doc="ereceipt" data-paper="paper-light-blue" onclick="setPaper('ereceipt',this)" style="background:#eef6ff;" title="水色"></button>
+    <button class="paper-btn" data-doc="ereceipt" data-paper="paper-light-green" onclick="setPaper('ereceipt',this)" style="background:#f0faf2;" title="薄緑"></button>
+    <button class="paper-btn" data-doc="ereceipt" data-paper="paper-pink" onclick="setPaper('ereceipt',this)" style="background:#fff0f3;" title="桜"></button>
+    <button class="paper-btn" data-doc="ereceipt" data-paper="paper-gray" onclick="setPaper('ereceipt',this)" style="background:#f2f2f2;" title="灰"></button>
+    <button class="paper-btn paper-btn-cad" data-doc="ereceipt" data-paper="paper-cad" onclick="setPaper('ereceipt',this)" style="background:linear-gradient(135deg,#0d1b2a,#00e5ff33);" title="CAD">CAD</button>
+    <button class="paper-btn" data-doc="ereceipt" data-paper="paper-dark" onclick="setPaper('ereceipt',this)" style="background:#1e2228;" title="黒"></button>
+  </div>
+  <div class="cad-color-bar" id="cad-bar-ereceipt">
+    <span>✏️ 文字色：</span>
+    <button class="cad-color-btn active" data-doc="ereceipt" data-cad="cad-cyan"   onclick="setCadColor('ereceipt',this)" style="background:#00e5ff;" title="シアン"></button>
+    <button class="cad-color-btn" data-doc="ereceipt" data-cad="cad-green"  onclick="setCadColor('ereceipt',this)" style="background:#39ff88;" title="グリーン"></button>
+    <button class="cad-color-btn" data-doc="ereceipt" data-cad="cad-yellow" onclick="setCadColor('ereceipt',this)" style="background:#ffe44d;" title="イエロー"></button>
+    <button class="cad-color-btn" data-doc="ereceipt" data-cad="cad-orange" onclick="setCadColor('ereceipt',this)" style="background:#ff9933;" title="オレンジ"></button>
+    <button class="cad-color-btn" data-doc="ereceipt" data-cad="cad-white"  onclick="setCadColor('ereceipt',this)" style="background:#e8eaf0;" title="ホワイト"></button>
+  </div>
+
+  <div class="controls">
+    <h2>📧 電子領収書</h2>
+    <div class="divider"></div>
+    <button class="btn btn-blue" onclick="window.print()">🖨 印刷 / PDF</button>
+    <button class="btn btn-orange" onclick="saveDoc('ereceipt')">💾 保存</button>
+    <button class="btn btn-purple" onclick="document.getElementById('load-erec').click()">📂 読込</button>
+    <input type="file" id="load-erec" accept=".json" style="display:none" onchange="loadDoc('ereceipt',this)">
+    <button class="btn" onclick="clearDoc('ereceipt')">🗑 クリア</button>
+    <div class="divider"></div>
+    <label class="copy-toggle-wrap"><input type="checkbox" id="ereceipt-copy-chk" checked onchange="toggleCopyChk('ereceipt', this)"> © 表示</label>
+    <div class="divider"></div>
+    <button class="btn btn-green" onclick="registerToMgrFrom('ereceipt')">📊 インボイス管理に登録</button>
+    <span class="tip">※ 電子領収書は印紙不要です</span>
+  </div>
+
+  <div class="page-wrap">
+  <div class="doc-paper paper-white" id="doc-ereceipt">
+
+    <!-- 電子領収書バナー -->
+    <div style="text-align:center; font-size:10px; color:#888; font-family:sans-serif; border-bottom:1px solid #ddd; padding-bottom:3mm; margin-bottom:4mm; letter-spacing:2px;">
+      ― 電 子 領 収 書（印紙不要） ―
+    </div>
+
+    <div class="doc-title">領　収　書</div>
+
+    <div class="doc-meta">
+      <span style="font-size:12px;">No.</span>
+      <input type="text" id="erec-no" value="1" class="no-input" style="width:60px;">
+      <input type="text" id="erec-date" value="" placeholder="令和8年○月○日" style="width:150px;text-align:right;color:inherit !important;">
+    </div>
+
+    <div class="header-row">
+      <div class="to-block">
+        <span class="field-hint">宛先（会社名）</span>
+        <div class="to-name">
+          <input type="text" id="erec-to" value="" placeholder="宛先を入力">
+          <span class="onchu">御中</span>
+        </div>
+      </div>
+      <div class="issuer-box">
+        <span class="field-hint" style="text-align:center;display:block;">発行者情報</span>
+        <div class="issuer-name-row"><input type="text" id="erec-iname" value="山田　太郎" style="text-align:center;font-size:13.5px;font-weight:bold;"></div>
+        <div class="issuer-row"><span class="issuer-label">〒</span><input type="text" id="erec-izip" value="000-0000"></div>
+        <div class="issuer-row"><span class="issuer-label">住所</span><input type="text" id="erec-iaddr" value="○○市○○町1丁目2番3号"></div>
+        <div class="issuer-row"><span class="issuer-label">TEL</span><input type="text" id="erec-itel" value="000-000-0000"></div>
+        <hr class="issuer-divider">
+        <div class="issuer-row" style="font-size:10px;"><span class="issuer-label" style="font-size:10px;">インボイス</span><input type="text" id="erec-invno" value="T0000000000000" style="font-size:10px;"></div>
+      </div>
+    </div>
+
+    <div class="amount-banner">
+      <span class="lbl">金　額</span>
+      <span class="big-amount" id="erec-display">¥0</span>
+      <span style="font-size:12px;">（税込）</span>
+    </div>
+
+    <div class="tadashi-row">
+      <label>但、</label>
+      <input type="text" id="erec-tadashi" value="" placeholder="但し書きを入力">
+    </div>
+    <div class="receipt-text">上記正に領収いたしました。</div>
+
+    <!-- 電子発行の法的根拠 -->
+    <div style="font-size:10.5px; color:#666; border:1px solid #ddd; padding:6px 10px; margin-bottom:5mm; line-height:1.6; font-family:sans-serif;">
+      本領収書は電磁的方法により発行された電子領収書です。収入印紙の貼付は不要です。<br>
+      （根拠：印紙税法基本通達第44条・電子取引に係る取扱い）
+    </div>
+
+    <div class="totals-r-wrap">
+      <table class="totals-r">
+        <tr><td class="lbl">内　訳</td><td colspan="2" class="auto-calc-cell">（自動計算）</td></tr>
+        <tr><td class="lbl">税抜金額</td><td class="val"><input type="number" id="erec-ex" value="0" oninput="recalcEReceipt()" style="width:110px;"></td></tr>
+        <tr><td class="lbl">消費税率</td><td class="val" style="display:flex;align-items:center;gap:4px;border:none;padding:3px 12px;">
+          <input type="number" id="erec-rate" value="10" oninput="recalcEReceipt()" style="width:50px;"><span style="font-size:11px;">%</span>
+        </td></tr>
+        <tr><td class="lbl">消費税等</td><td class="val" id="erec-taxval">0</td></tr>
+        <tr class="grand"><td class="lbl">合　計（税込）</td><td class="val" id="erec-total">0</td></tr>
+      </table>
+    </div>
+
+    <div class="note-section" style="margin-top:5mm;">
+      <div class="sec-title">備考</div>
+      <textarea id="erec-note" placeholder="備考・特記事項を入力"></textarea>
+    </div>
+    <div class="copyright" id="ereceipt-copyright">
+      <span class="copy-text">© <input type="text" id="erec-copy" value="YUSHIRO STUDIO" style="width:130px; font-size:10px; color:inherit; -webkit-text-fill-color:inherit; font-family:sans-serif; letter-spacing:1px;"></span>
+      <span class="powered-by">Powered by YUSHIRO STUDIO</span>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     TAB 4: インボイス管理
+     ======================================================== -->
+<div class="tab-content" id="content-mgr">
+<div class="invoice-mgr">
+
+  <h2>📊 インボイス対応一覧</h2>
+  <p class="inv-subtitle">2割特例・納税管理・入金ステータス</p>
+
+  <!-- 2割特例バナー -->
+  <div class="tokerei-banner">
+    <div style="flex:1;">
+      <div class="t-title">🟢 2割特例（インボイス経過措置）</div>
+      <div class="t-desc">
+        2023年10月〜2026年9月30日の対象期間中、売上に対する消費税額の<strong style="color:#9eff9e;">8割を控除</strong>できる特例です。<br>
+        納税額 ＝ 売上税額 × <strong style="color:#9eff9e;">20%</strong>（通常の8割引）<br>
+        ※ 期限は <strong style="color:#ffaa44;">2026年9月30日</strong> まで。10月以降は通常課税に移行します。
+      </div>
+    </div>
+    <div style="text-align:center;">
+      <div class="t-deadline">期限：2026年9月30日</div>
+      <div class="deadline-counter" id="deadline-counter"></div>
+    </div>
+  </div>
+
+  <!-- 集計カード -->
+  <div class="summary-cards">
+    <div class="s-card highlight">
+      <div class="s-label">登録件数</div>
+      <div class="s-val" id="card-count">0</div>
+      <div class="s-sub">件</div>
+    </div>
+    <div class="s-card">
+      <div class="s-label">売上合計（税込）</div>
+      <div class="s-val" id="card-total">¥0</div>
+      <div class="s-sub">全期間</div>
+    </div>
+    <div class="s-card">
+      <div class="s-label">消費税合計</div>
+      <div class="s-val" id="card-tax">¥0</div>
+      <div class="s-sub">売上税額</div>
+    </div>
+    <div class="s-card warn">
+      <div class="s-label">未払い件数</div>
+      <div class="s-val" id="card-unpaid">0</div>
+      <div class="s-sub">件</div>
+    </div>
+    <div class="s-card danger">
+      <div class="s-label">未払い金額</div>
+      <div class="s-val" id="card-unpaid-amt">¥0</div>
+      <div class="s-sub">要回収</div>
+    </div>
+  </div>
+
+  <!-- 納税計算ボックス -->
+  <div class="tax-calc-box">
+    <h3>🧮 2割特例 納税計算（全期間累計）</h3>
+    <div class="tax-row"><span class="t-label">売上合計（税込）</span><span class="t-val" id="calc-sales">¥0</span></div>
+    <div class="tax-row"><span class="t-label">うち消費税額（10%分）</span><span class="t-val" id="calc-tax">¥0</span></div>
+    <div class="tax-row total-row"><span class="t-label">本来の納税額（全額）</span><span class="t-val" id="calc-full">¥0</span></div>
+    <div class="tax-row"><span class="t-label">2割特例 控除額（80%）</span><span class="t-val" id="calc-deduct">¥0</span></div>
+    <div class="tax-row remain-row"><span class="t-label">▶ 2割特例後 納税額（20%）</span><span class="t-val" id="calc-pay">¥0</span></div>
+    <div style="font-size:10.5px; color:#666; margin-top:8px;">
+      ※ 入金済み（領収書発行済み）の売上のみ計算対象です。未払い分は含みません。<br>
+      ※ 2026年9月30日以降は通常課税（仕入税額控除方式）に移行します。
+    </div>
+  </div>
+
+  <!-- フィルター・操作 -->
+  <div class="filter-bar">
+    <select id="filter-status" onchange="renderMgr()">
+      <option value="">全ステータス</option>
+      <option value="paid">入金済み</option>
+      <option value="unpaid">未払い</option>
+      <option value="issued">請求済み</option>
+    </select>
+    <input type="text" id="filter-keyword" placeholder="🔍 宛先・件名で検索" oninput="renderMgr()" style="width:180px;">
+    <select id="filter-year" onchange="renderMgr()">
+      <option value="">全年度</option>
+      <option value="2024">2024年</option>
+      <option value="2025">2025年</option>
+      <option value="2026">2026年</option>
+    </select>
+    <button class="btn btn-orange" onclick="saveMgrJSON()">💾 一覧書き出し</button>
+    <button class="btn btn-purple" onclick="document.getElementById('load-mgr').click()">📂 一覧読み込み</button>
+    <input type="file" id="load-mgr" accept=".json" style="display:none" onchange="loadMgrJSON(this)">
+    <button class="btn" onclick="openAddModal()">＋ 手動追加</button>
+  </div>
+
+  <!-- 月別グラフ -->
+  <div class="month-chart">
+    <h3>📈 月別売上（税込）</h3>
+    <div class="chart-bars" id="month-chart-bars"></div>
+  </div>
+
+  <!-- 一覧テーブル -->
+  <div class="inv-table-wrap">
+    <table class="inv-table">
+      <thead><tr>
+        <th>No</th><th>日付</th><th>宛先</th><th>件名</th>
+        <th>税込金額</th><th>消費税</th><th>ステータス</th>
+        <th>入金日</th><th>操作</th>
+      </tr></thead>
+      <tbody id="mgr-body"></tbody>
+    </table>
+  </div>
+  <div id="mgr-empty" style="text-align:center;color:#555;padding:30px;display:none;">
+    まだ登録がありません。領収書タブで「インボイス管理に登録」ボタンを押してください。
+  </div>
+  <!-- パスワードリセット -->
+  <div style="margin-top:30px; padding-top:16px; border-top:1px solid #222; text-align:right;">
+    <button onclick="resetUnlock()" style="background:transparent; border:1px solid #333; color:#555; border-radius:5px; padding:5px 12px; font-size:11px; font-family:inherit; cursor:pointer;">
+      🔒 製品版ロックをリセット（お試し版に戻す）
+    </button>
+  </div>
+</div>
+</div>
+
+<!-- ===== 手動追加モーダル ===== -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal-box">
+    <h3>📝 手動追加 / 編集</h3>
+    <input type="hidden" id="modal-edit-id">
+    <div class="modal-row"><label>宛先</label><input type="text" id="modal-to" placeholder="株式会社○○"></div>
+    <div class="modal-row"><label>件名</label><input type="text" id="modal-project" placeholder="件名"></div>
+    <div class="modal-row"><label>日付</label><input type="text" id="modal-date" placeholder="2026-01-15"></div>
+    <div class="modal-row"><label>税込金額</label><input type="number" id="modal-amount" placeholder="110000"></div>
+    <div class="modal-row"><label>消費税率(%)</label><input type="number" id="modal-rate" value="10"></div>
+    <div class="modal-row">
+      <label>ステータス</label>
+      <select id="modal-status">
+        <option value="issued">請求済み</option>
+        <option value="paid">入金済み</option>
+        <option value="unpaid">未払い</option>
+      </select>
+    </div>
+    <div class="modal-row"><label>入金日</label><input type="text" id="modal-paid-date" placeholder="2026-02-01"></div>
+    <div class="modal-row"><label>備考</label><textarea id="modal-note" rows="2" placeholder="メモ"></textarea></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()">キャンセル</button>
+      <button class="btn btn-blue" onclick="saveModal()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== タブ切り替え =====
+// ===== パスワード管理 =====
+const PRODUCT_PW = 'YUSHIRO2024';  // ← ここを変更
+const LOCKED_TABS = ['receipt','ereceipt','mgr'];
+
+function isUnlocked() {
+  return localStorage.getItem('unlocked') === '1';
+}
+
+function openLock() {
+  document.getElementById('lock-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('pw-input').focus(), 100);
+}
+
+function closeLock() {
+  document.getElementById('lock-overlay').classList.remove('open');
+  document.getElementById('pw-input').value = '';
+  document.getElementById('pw-error').textContent = '';
+}
+
+function checkPW() {
+  const val = document.getElementById('pw-input').value;
+  if (val === PRODUCT_PW) {
+    localStorage.setItem('unlocked', '1');
+    closeLock();
+    unlockTabs();
+  } else {
+    document.getElementById('pw-error').textContent = '❌ パスワードが違います';
+    document.getElementById('pw-input').value = '';
+  }
+}
+
+function unlockTabs() {
+  // トライアルバーを非表示
+  document.getElementById('trial-bar').classList.remove('visible');
+
+  // 領収書
+  const btnR = document.getElementById('tabBtn-receipt');
+  if (btnR) {
+    btnR.classList.remove('locked');
+    btnR.innerHTML = '💴 領収書';
+    btnR.setAttribute('onclick', "switchTab('receipt')");
+  }
+  // 電子領収書
+  const btnE = document.getElementById('tabBtn-ereceipt');
+  if (btnE) {
+    btnE.classList.remove('locked');
+    btnE.innerHTML = '📧 電子領収書';
+    btnE.setAttribute('onclick', "switchTab('ereceipt')");
+  }
+  // インボイス管理
+  const btnM = document.getElementById('tabBtn-mgr');
+  if (btnM) {
+    btnM.classList.remove('locked');
+    btnM.innerHTML = '📊 インボイス管理 <span class="badge" id="mgr-badge">0</span>';
+    btnM.setAttribute('onclick', "switchTab('mgr')");
+  }
+  updateBadge();
+}
+
+function tryLockedTab(name) {
+  openLock();
+}
+
+// 初期状態チェック
+if (isUnlocked()) {
+  document.addEventListener('DOMContentLoaded', () => {
+    unlockTabs();
+  });
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  // data-tab属性でボタンを特定
+  const activeBtn = document.querySelector(`.tab-btn[data-tab="${name}"]`);
+  if (activeBtn) activeBtn.classList.add('active');
+  const activeContent = document.getElementById('content-' + name);
+  if (activeContent) activeContent.classList.add('active');
+  if (name === 'mgr') renderMgr();
+}
+
+// ===== 用紙カラー =====
+const paperClasses = ['paper-white','paper-ivory','paper-cream','paper-sepia',
+  'paper-light-blue','paper-light-green','paper-pink','paper-gray','paper-dark','paper-cad'];
+const cadColors = ['cad-cyan','cad-green','cad-yellow','cad-orange','cad-white'];
+
+function setPaper(doc, btn) {
+  const paper = btn.dataset.paper;
+  const el = document.getElementById('doc-' + doc);
+  el.classList.remove(...paperClasses, ...cadColors);
+  el.classList.add(paper);
+  document.querySelectorAll(`.paper-btn[data-doc="${doc}"]`).forEach(b => b.classList.toggle('active', b.dataset.paper === paper));
+  localStorage.setItem('paper-' + doc, paper);
+  // CAD文字色バー
+  const cadBar = document.getElementById('cad-bar-' + doc);
+  if (cadBar) {
+    if (paper === 'paper-cad') {
+      cadBar.classList.add('visible');
+      const saved = localStorage.getItem('cad-' + doc) || 'cad-cyan';
+      setCadColor(doc, null, saved);
+    } else {
+      cadBar.classList.remove('visible');
+      el.classList.remove(...cadColors);
+      // CADボタンの色をデフォルトシアンに戻す
+      document.querySelectorAll(`.paper-btn-cad[data-doc="${doc}"]`).forEach(cadBtn => {
+        cadBtn.style.color       = '#00e5ff';
+        cadBtn.style.borderColor = '#00e5ff44';
+        cadBtn.style.boxShadow   = 'none';
+      });
+    }
+  }
+}
+
+const cadColorValues = {
+  'cad-cyan':   '#00e5ff',
+  'cad-green':  '#39ff88',
+  'cad-yellow': '#ffe44d',
+  'cad-orange': '#ff9933',
+  'cad-white':  '#e8eaf0',
+};
+
+function setCadColor(doc, btn, forceColor) {
+  const color = btn ? btn.dataset.cad : forceColor;
+  const hex   = cadColorValues[color] || '#00e5ff';
+  const el = document.getElementById('doc-' + doc);
+  el.classList.remove(...cadColors);
+  el.classList.add(color);
+  document.querySelectorAll(`.cad-color-btn[data-doc="${doc}"]`).forEach(b => b.classList.toggle('active', b.dataset.cad === color));
+  localStorage.setItem('cad-' + doc, color);
+
+  // CADボタンの文字色・枠色・グローを選択中の色に連動
+  const docName = doc === 'estimate' ? 'estimate'
+                : doc === 'invoice'  ? 'invoice'
+                : doc === 'receipt'  ? 'receipt'
+                : 'ereceipt';
+  document.querySelectorAll(`.paper-btn-cad[data-doc="${docName}"]`).forEach(cadBtn => {
+    cadBtn.style.color       = hex;
+    cadBtn.style.borderColor = hex + '88';
+    cadBtn.style.boxShadow   = cadBtn.classList.contains('active')
+      ? `0 0 8px ${hex}88` : 'none';
+  });
+  // ホバー用CSS変数もセット
+  el.style.setProperty('--cad-color', hex);
+}
+
+// 初期化
+['estimate','invoice','receipt','ereceipt'].forEach(doc => {
+  const saved = localStorage.getItem('paper-' + doc) || 'paper-white';
+  const el = document.getElementById('doc-' + doc);
+  el.classList.remove(...paperClasses, ...cadColors);
+  el.classList.add(saved);
+  document.querySelectorAll(`.paper-btn[data-doc="${doc}"]`).forEach(b => b.classList.toggle('active', b.dataset.paper === saved));
+  if (saved === 'paper-cad') {
+    const cadBar = document.getElementById('cad-bar-' + doc);
+    if (cadBar) cadBar.classList.add('visible');
+    const savedCad = localStorage.getItem('cad-' + doc) || 'cad-cyan';
+    setCadColor(doc, null, savedCad);
+  }
+});
+
+// ===== 明細行データ =====
+const itemsMap = {
+  est: [{ desc:'', qty:1, unit:'式', price:0, note:'' }],
+  inv: [{ desc:'', qty:1, unit:'式', price:0, note:'' }],
+};
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function buildRow(prefix, item, idx) {
+  const amt = Math.round(item.qty * item.price);
+  const amtDisp = item.price < 0 ? '('+Math.abs(amt).toLocaleString()+')' : amt.toLocaleString();
+  return `<tr id="${prefix}-row-${idx}" class="${item.price < 0 ? 'discount-row' : ''}">
+    <td class="col-no center">${idx+1}</td>
+    <td><input type="text" value="${esc(item.desc)}" oninput="updateItem('${prefix}',${idx},'desc',this.value)" placeholder="摘要"></td>
+    <td class="col-qty"><input type="number" value="${item.qty}" oninput="updateItem('${prefix}',${idx},'qty',this.value)" min="0" step="0.5"></td>
+    <td class="col-unit center"><input type="text" value="${esc(item.unit)}" oninput="updateItem('${prefix}',${idx},'unit',this.value)" style="text-align:center;"></td>
+    <td class="col-price"><input type="number" value="${item.price}" oninput="updateItem('${prefix}',${idx},'price',this.value)"></td>
+    <td class="col-amount amount-cell" id="${prefix}-amt-${idx}">${amtDisp}</td>
+    <td><input type="text" value="${esc(item.note)}" oninput="updateItem('${prefix}',${idx},'note',this.value)" placeholder="備考"></td>
+    <td style="text-align:center;border:none;">
+      <button class="btn btn-red" onclick="removeRow('${prefix}',${idx})">×</button>
+    </td>
+  </tr>`;
+}
+
+function renderTable(prefix) {
+  document.getElementById(prefix + '-body').innerHTML = itemsMap[prefix].map((it,i) => buildRow(prefix, it, i)).join('');
+  recalcTable(prefix);
+}
+
+function updateItem(prefix, idx, field, val) {
+  itemsMap[prefix][idx][field] = (field === 'qty' || field === 'price') ? (parseFloat(val)||0) : val;
+  const it = itemsMap[prefix][idx];
+  const amt = Math.round(it.qty * it.price);
+  const cell = document.getElementById(prefix + '-amt-' + idx);
+  if (cell) cell.textContent = it.price < 0 ? '('+Math.abs(amt).toLocaleString()+')' : amt.toLocaleString();
+  const row = document.getElementById(prefix + '-row-' + idx);
+  if (row) row.className = it.price < 0 ? 'discount-row' : '';
+  recalcTable(prefix);
+}
+
+function addRow(prefix) {
+  itemsMap[prefix].push({ desc:'', qty:1, unit:'式', price:0, note:'' });
+  renderTable(prefix);
+  setTimeout(() => {
+    const i = itemsMap[prefix].length - 1;
+    const inp = document.querySelector(`#${prefix}-row-${i} input[type="text"]`);
+    if (inp) inp.focus();
+  }, 50);
+}
+
+function removeRow(prefix, idx) {
+  if (itemsMap[prefix].length <= 1) { alert('最低1行は必要です'); return; }
+  if (!confirm(`行${idx+1}「${itemsMap[prefix][idx].desc||'（空白）'}」を削除しますか？`)) return;
+  itemsMap[prefix].splice(idx, 1);
+  renderTable(prefix);
+}
+
+function recalcTable(prefix) {
+  const items = itemsMap[prefix];
+  const sub = items.reduce((s, it) => s + Math.round(it.qty * it.price), 0);
+  const tax = Math.round(sub * 0.1);
+  const total = sub + tax;
+  document.getElementById(prefix + '-sub').textContent   = sub.toLocaleString();
+  document.getElementById(prefix + '-tax').textContent   = tax.toLocaleString();
+  document.getElementById(prefix + '-total').textContent = total.toLocaleString();
+  document.getElementById(prefix + '-display').textContent = '¥' + total.toLocaleString();
+  if (prefix === 'inv') {
+    document.getElementById('inv-summary').textContent = total.toLocaleString();
+  }
+}
+
+// ===== 領収書計算 =====
+function recalcReceipt() {
+  const ex   = parseFloat(document.getElementById('rec-ex').value) || 0;
+  const rate = parseFloat(document.getElementById('rec-rate').value) || 0;
+  const tax  = Math.round(ex * rate / 100);
+  const total = ex + tax;
+  document.getElementById('rec-taxval').textContent = tax.toLocaleString();
+  document.getElementById('rec-total').textContent  = total.toLocaleString();
+  document.getElementById('rec-display').textContent = '¥' + total.toLocaleString();
+}
+
+// ===== 電子領収書計算 =====
+function recalcEReceipt() {
+  const ex   = parseFloat(document.getElementById('erec-ex').value) || 0;
+  const rate = parseFloat(document.getElementById('erec-rate').value) || 0;
+  const tax  = Math.round(ex * rate / 100);
+  const total = ex + tax;
+  document.getElementById('erec-taxval').textContent  = tax.toLocaleString();
+  document.getElementById('erec-total').textContent   = total.toLocaleString();
+  document.getElementById('erec-display').textContent = '¥' + total.toLocaleString();
+}
+
+// ===== 見積 → 請求書 引き継ぎ =====
+function carryToInvoice() {
+  const to      = document.getElementById('est-to').value;
+  const project = document.getElementById('est-project').value;
+  const items   = itemsMap['est'];
+  if (!to && !project) { alert('見積書に宛先または案件名を入力してください。'); return; }
+  if (!confirm(`「${to || '（宛先未入力）'}」の見積内容を請求書に引き継ぎますか？`)) return;
+
+  // 宛先・発行者・明細コピー
+  document.getElementById('inv-to').value      = to;
+  document.getElementById('inv-project').value = project;
+  document.getElementById('inv-iname').value   = document.getElementById('est-iname').value;
+  document.getElementById('inv-izip').value    = document.getElementById('est-izip').value;
+  document.getElementById('inv-iaddr').value   = document.getElementById('est-iaddr').value;
+  document.getElementById('inv-itel').value    = document.getElementById('est-itel').value;
+  document.getElementById('inv-bank').value    = document.getElementById('est-bank').value;
+  document.getElementById('inv-btype').value   = document.getElementById('est-btype').value;
+  document.getElementById('inv-bholder').value = document.getElementById('est-bholder').value;
+  document.getElementById('inv-invno').value   = document.getElementById('est-invno').value;
+  itemsMap['inv'] = JSON.parse(JSON.stringify(items));
+  renderTable('inv');
+
+  // 引き継ぎバー表示
+  const bar = document.getElementById('inv-carry-bar');
+  bar.style.display = 'flex';
+  document.getElementById('inv-carry-label').textContent =
+    `${to} ／ ${project} ／ ${document.getElementById('est-display').textContent}`;
+
+  switchTab('invoice');
+  alert('✅ 請求書に引き継ぎました。');
+}
+
+// ===== 請求書 → 領収書 引き継ぎ =====
+function carryToReceipt() {
+  const to      = document.getElementById('inv-to').value;
+  const project = document.getElementById('inv-project').value;
+  const totalEl = document.getElementById('inv-total');
+  if (!to) { alert('請求書に宛先を入力してください。'); return; }
+  if (!confirm(`「${to}」の請求内容を領収書に引き継ぎますか？`)) return;
+
+  const totalStr = totalEl.textContent.replace(/,/g,'');
+  const total = parseInt(totalStr) || 0;
+  const rate  = 10;
+  const ex    = Math.round(total / (1 + rate/100));
+
+  document.getElementById('rec-to').value      = to;
+  document.getElementById('rec-tadashi').value = project ? project + 'として' : '';
+  document.getElementById('rec-iname').value   = document.getElementById('inv-iname').value;
+  document.getElementById('rec-izip').value    = document.getElementById('inv-izip').value;
+  document.getElementById('rec-iaddr').value   = document.getElementById('inv-iaddr').value;
+  document.getElementById('rec-itel').value    = document.getElementById('inv-itel').value;
+  document.getElementById('rec-invno').value   = document.getElementById('inv-invno').value;
+  document.getElementById('rec-ex').value      = ex;
+  document.getElementById('rec-rate').value    = rate;
+  recalcReceipt();
+
+  const bar = document.getElementById('rec-carry-bar');
+  bar.style.display = 'flex';
+  document.getElementById('rec-carry-label').textContent =
+    `${to} ／ ${project} ／ ¥${total.toLocaleString()}（税込）`;
+
+  switchTab('receipt');
+  alert('✅ 領収書に引き継ぎました。');
+}
+
+// ===== インボイス管理に登録（電子領収書からも） =====
+function registerToMgrFrom(docType) {
+  const prefix = docType === 'ereceipt' ? 'erec' : 'rec';
+  const to      = document.getElementById(prefix + '-to').value;
+  const tadashi = document.getElementById(prefix + '-tadashi').value;
+  const totalTxt = document.getElementById(prefix + '-total').textContent.replace(/,/g,'');
+  const total   = parseInt(totalTxt) || 0;
+  const ex      = parseInt(document.getElementById(prefix + '-ex').value) || 0;
+  const rate    = parseFloat(document.getElementById(prefix + '-rate').value) || 10;
+  const tax     = total - ex;
+  const date    = document.getElementById(prefix + '-date').value;
+  const label   = docType === 'ereceipt' ? '電子領収書' : '領収書';
+  if (!to)    { alert('宛先を入力してください。'); return; }
+  if (total <= 0) { alert('金額を入力してください。'); return; }
+  if (!confirm(`以下の内容をインボイス管理に登録しますか？\n\n宛先：${to}\n件名：${tadashi}\n金額：¥${total.toLocaleString()}（税込）`)) return;
+  mgrRecords.push({
+    id: Date.now(), date, to, project: tadashi,
+    total, tax, rate, status: 'paid', paidDate: date,
+    note: document.getElementById(prefix + '-note').value, source: label
+  });
+  saveMgrLocal(); updateBadge(); renderMgr();
+  alert('✅ インボイス管理に登録しました！');
+}
+
+// ===== インボイス管理に登録 =====
+let mgrRecords = JSON.parse(localStorage.getItem('mgr-records') || '[]');
+
+function registerToMgr() { registerToMgrFrom('receipt'); }
+function _registerToMgr_orig() {
+  const to      = document.getElementById('rec-to').value;
+  const tadashi = document.getElementById('rec-tadashi').value;
+  const totalTxt = document.getElementById('rec-total').textContent.replace(/,/g,'');
+  const total   = parseInt(totalTxt) || 0;
+  const ex      = parseInt(document.getElementById('rec-ex').value) || 0;
+  const rate    = parseFloat(document.getElementById('rec-rate').value) || 10;
+  const tax     = total - ex;
+  const date    = document.getElementById('rec-date').value;
+
+  if (!to)    { alert('宛先を入力してください。'); return; }
+  if (total <= 0) { alert('金額を入力してください。'); return; }
+
+  if (!confirm(`以下の内容をインボイス管理に登録しますか？\n\n宛先：${to}\n件名：${tadashi}\n金額：¥${total.toLocaleString()}（税込）\nステータス：入金済み`)) return;
+
+  const rec = {
+    id: Date.now(),
+    date: date,
+    to: to,
+    project: tadashi,
+    total: total,
+    tax: tax,
+    rate: rate,
+    status: 'paid',
+    paidDate: date,
+    note: document.getElementById('rec-note').value,
+    source: '領収書'
+  };
+  mgrRecords.push(rec);
+  saveMgrLocal();
+  updateBadge();
+  renderMgr();
+  alert('✅ インボイス管理に登録しました！\n「インボイス管理」タブで確認できます。');
+}
+
+function saveMgrLocal() {
+  localStorage.setItem('mgr-records', JSON.stringify(mgrRecords));
+}
+
+function updateBadge() {
+  document.getElementById('mgr-badge').textContent = mgrRecords.length;
+}
+
+// ===== 管理一覧描画 =====
+function renderMgr() {
+  const statusFilter  = document.getElementById('filter-status').value;
+  const keyword       = document.getElementById('filter-keyword').value.toLowerCase();
+  const yearFilter    = document.getElementById('filter-year').value;
+
+  let filtered = mgrRecords.filter(r => {
+    if (statusFilter && r.status !== statusFilter) return false;
+    if (keyword && !(r.to||'').toLowerCase().includes(keyword) && !(r.project||'').toLowerCase().includes(keyword)) return false;
+    if (yearFilter && !(r.date||'').startsWith(yearFilter)) return false;
+    return true;
+  });
+
+  // 集計（フィルタなし全体）
+  const allTotal   = mgrRecords.reduce((s,r) => s + r.total, 0);
+  const allTax     = mgrRecords.reduce((s,r) => s + r.tax, 0);
+  const unpaid     = mgrRecords.filter(r => r.status === 'unpaid');
+  const unpaidAmt  = unpaid.reduce((s,r) => s + r.total, 0);
+  const paidTax    = mgrRecords.filter(r => r.status === 'paid').reduce((s,r) => s + r.tax, 0);
+
+  document.getElementById('card-count').textContent     = mgrRecords.length;
+  document.getElementById('card-total').textContent     = '¥' + allTotal.toLocaleString();
+  document.getElementById('card-tax').textContent       = '¥' + allTax.toLocaleString();
+  document.getElementById('card-unpaid').textContent    = unpaid.length;
+  document.getElementById('card-unpaid-amt').textContent= '¥' + unpaidAmt.toLocaleString();
+
+  // 納税計算（入金済みのみ）
+  const paidTotal = mgrRecords.filter(r => r.status === 'paid').reduce((s,r) => s + r.total, 0);
+  const fullTax   = paidTax;
+  const deduct    = Math.round(fullTax * 0.8);
+  const payTax    = fullTax - deduct;
+  document.getElementById('calc-sales').textContent  = '¥' + paidTotal.toLocaleString();
+  document.getElementById('calc-tax').textContent    = '¥' + fullTax.toLocaleString();
+  document.getElementById('calc-full').textContent   = '¥' + fullTax.toLocaleString();
+  document.getElementById('calc-deduct').textContent = '－¥' + deduct.toLocaleString();
+  document.getElementById('calc-pay').textContent    = '¥' + payTax.toLocaleString();
+
+  // テーブル
+  const tbody = document.getElementById('mgr-body');
+  const empty = document.getElementById('mgr-empty');
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+    tbody.innerHTML = filtered.map((r,i) => {
+      const statusMap = { paid:'入金済み', unpaid:'未払い', issued:'請求済み', pending:'保留' };
+      const badgeClass = { paid:'status-paid', unpaid:'status-unpaid', issued:'status-issued', pending:'status-pending' };
+      return `<tr>
+        <td class="center">${i+1}</td>
+        <td class="center">${r.date || '―'}</td>
+        <td>${esc(r.to || '―')}</td>
+        <td>${esc(r.project || '―')}</td>
+        <td class="amount">¥${r.total.toLocaleString()}</td>
+        <td class="amount">¥${r.tax.toLocaleString()}</td>
+        <td class="center">
+          <span class="status-badge ${badgeClass[r.status]||''}">
+            ${statusMap[r.status]||r.status}
+          </span>
+          <select onchange="changeStatus(${r.id},this.value)" style="font-size:10px;background:#111;color:#aaa;border:1px solid #333;border-radius:3px;margin-left:4px;padding:1px 3px;">
+            <option value="">変更▾</option>
+            <option value="paid">入金済みに</option>
+            <option value="unpaid">未払いに</option>
+            <option value="issued">請求済みに</option>
+          </select>
+        </td>
+        <td class="center">${r.paidDate || '―'}</td>
+        <td class="center" style="white-space:nowrap;">
+          <button class="btn" style="font-size:10px;padding:2px 6px;" onclick="editRecord(${r.id})">編集</button>
+          <button class="btn btn-red" style="font-size:10px;padding:2px 6px;margin-left:2px;" onclick="deleteRecord(${r.id})">削除</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  renderChart(filtered);
+  updateBadge();
+}
+
+function changeStatus(id, val) {
+  if (!val) return;
+  const r = mgrRecords.find(r => r.id === id);
+  if (!r) return;
+  r.status = val;
+  if (val === 'paid' && !r.paidDate) {
+    r.paidDate = new Date().toISOString().slice(0,10);
+  }
+  saveMgrLocal();
+  renderMgr();
+}
+
+function deleteRecord(id) {
+  if (!confirm('この記録を削除しますか？')) return;
+  mgrRecords = mgrRecords.filter(r => r.id !== id);
+  saveMgrLocal();
+  renderMgr();
+}
+
+function editRecord(id) {
+  const r = mgrRecords.find(r => r.id === id);
+  if (!r) return;
+  document.getElementById('modal-edit-id').value   = id;
+  document.getElementById('modal-to').value        = r.to || '';
+  document.getElementById('modal-project').value   = r.project || '';
+  document.getElementById('modal-date').value      = r.date || '';
+  document.getElementById('modal-amount').value    = r.total || 0;
+  document.getElementById('modal-rate').value      = r.rate || 10;
+  document.getElementById('modal-status').value    = r.status || 'issued';
+  document.getElementById('modal-paid-date').value = r.paidDate || '';
+  document.getElementById('modal-note').value      = r.note || '';
+  document.getElementById('add-modal').classList.add('open');
+}
+
+// ===== 月別グラフ =====
+function renderChart(records) {
+  const monthMap = {};
+  records.forEach(r => {
+    const key = (r.date || '').slice(0, 7);
+    if (!key) return;
+    monthMap[key] = (monthMap[key] || 0) + r.total;
+  });
+  const keys = Object.keys(monthMap).sort();
+  const vals = keys.map(k => monthMap[k]);
+  const max  = Math.max(...vals, 1);
+  const bars = document.getElementById('month-chart-bars');
+  if (keys.length === 0) { bars.innerHTML = '<span style="color:#555;font-size:12px;">データなし</span>'; return; }
+  bars.innerHTML = keys.map((k, i) => {
+    const h = Math.round((vals[i] / max) * 70);
+    const label = k.slice(2).replace('-','/')+' ';
+    const valStr = vals[i] >= 10000 ? (Math.round(vals[i]/1000)+'k') : vals[i].toLocaleString();
+    return `<div class="chart-col">
+      <div class="chart-val">${valStr}</div>
+      <div class="chart-bar" style="height:${h}px;background:#4a9eff;"></div>
+      <div class="chart-label">${label}</div>
+    </div>`;
+  }).join('');
+}
+
+// ===== モーダル =====
+function openAddModal() {
+  document.getElementById('modal-edit-id').value = '';
+  ['modal-to','modal-project','modal-date','modal-paid-date','modal-note'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('modal-amount').value = 0;
+  document.getElementById('modal-rate').value   = 10;
+  document.getElementById('modal-status').value = 'issued';
+  document.getElementById('add-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('add-modal').classList.remove('open');
+}
+
+function saveModal() {
+  const editId = document.getElementById('modal-edit-id').value;
+  const total  = parseInt(document.getElementById('modal-amount').value) || 0;
+  const rate   = parseFloat(document.getElementById('modal-rate').value) || 10;
+  const tax    = Math.round(total / (1 + rate/100) * (rate/100));
+
+  if (editId) {
+    const r = mgrRecords.find(r => String(r.id) === editId);
+    if (r) {
+      r.to       = document.getElementById('modal-to').value;
+      r.project  = document.getElementById('modal-project').value;
+      r.date     = document.getElementById('modal-date').value;
+      r.total    = total;
+      r.tax      = tax;
+      r.rate     = rate;
+      r.status   = document.getElementById('modal-status').value;
+      r.paidDate = document.getElementById('modal-paid-date').value;
+      r.note     = document.getElementById('modal-note').value;
+    }
+  } else {
+    mgrRecords.push({
+      id: Date.now(),
+      to:       document.getElementById('modal-to').value,
+      project:  document.getElementById('modal-project').value,
+      date:     document.getElementById('modal-date').value,
+      total, tax, rate,
+      status:   document.getElementById('modal-status').value,
+      paidDate: document.getElementById('modal-paid-date').value,
+      note:     document.getElementById('modal-note').value,
+      source:   '手動'
+    });
+  }
+  saveMgrLocal();
+  renderMgr();
+  closeModal();
+}
+
+document.getElementById('add-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// ===== JSON 書き出し / 読み込み =====
+function saveDoc(doc) {
+  const data = { _app: doc, _saved: new Date().toLocaleString('ja-JP') };
+  if (doc === 'estimate') {
+    data.header = {
+      no: document.getElementById('est-no').value,
+      date: document.getElementById('est-date').value,
+      to: document.getElementById('est-to').value,
+      iname: document.getElementById('est-iname').value,
+      izip: document.getElementById('est-izip').value,
+      iaddr: document.getElementById('est-iaddr').value,
+      itel: document.getElementById('est-itel').value,
+      bank: document.getElementById('est-bank').value,
+      btype: document.getElementById('est-btype').value,
+      bholder: document.getElementById('est-bholder').value,
+      invno: document.getElementById('est-invno').value,
+      project: document.getElementById('est-project').value,
+      note: document.getElementById('est-note').value,
+    };
+    data.items = itemsMap['est'];
+  } else if (doc === 'invoice') {
+    data.header = {
+      no: document.getElementById('inv-no').value,
+      date: document.getElementById('inv-date').value,
+      to: document.getElementById('inv-to').value,
+      iname: document.getElementById('inv-iname').value,
+      izip: document.getElementById('inv-izip').value,
+      iaddr: document.getElementById('inv-iaddr').value,
+      itel: document.getElementById('inv-itel').value,
+      bank: document.getElementById('inv-bank').value,
+      btype: document.getElementById('inv-btype').value,
+      bholder: document.getElementById('inv-bholder').value,
+      invno: document.getElementById('inv-invno').value,
+      project: document.getElementById('inv-project').value,
+      deadline: document.getElementById('inv-deadline').value,
+      paybank: document.getElementById('inv-paybank').value,
+      note: document.getElementById('inv-note').value,
+    };
+    data.items = itemsMap['inv'];
+  } else if (doc === 'ereceipt') {
+    data.header = {
+      no: document.getElementById('erec-no').value,
+      date: document.getElementById('erec-date').value,
+      to: document.getElementById('erec-to').value,
+      iname: document.getElementById('erec-iname').value,
+      izip: document.getElementById('erec-izip').value,
+      iaddr: document.getElementById('erec-iaddr').value,
+      itel: document.getElementById('erec-itel').value,
+      invno: document.getElementById('erec-invno').value,
+      tadashi: document.getElementById('erec-tadashi').value,
+      ex: document.getElementById('erec-ex').value,
+      rate: document.getElementById('erec-rate').value,
+      note: document.getElementById('erec-note').value,
+      copy: document.getElementById('erec-copy').value,
+    };
+  } else if (doc === 'receipt') {
+    data.header = {
+      no: document.getElementById('rec-no').value,
+      date: document.getElementById('rec-date').value,
+      to: document.getElementById('rec-to').value,
+      iname: document.getElementById('rec-iname').value,
+      izip: document.getElementById('rec-izip').value,
+      iaddr: document.getElementById('rec-iaddr').value,
+      itel: document.getElementById('rec-itel').value,
+      invno: document.getElementById('rec-invno').value,
+      tadashi: document.getElementById('rec-tadashi').value,
+      ex: document.getElementById('rec-ex').value,
+      rate: document.getElementById('rec-rate').value,
+      note: document.getElementById('rec-note').value,
+    };
+  }
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const label = { estimate:'見積書', invoice:'請求書', receipt:'領収書' }[doc];
+  a.download = `${label}_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function loadDoc(doc, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      const h = data.header || {};
+      if (doc === 'estimate') {
+        if (h.no) document.getElementById('est-no').value = h.no;
+        if (h.date) document.getElementById('est-date').value = h.date;
+        if (h.to) document.getElementById('est-to').value = h.to;
+        if (h.iname) document.getElementById('est-iname').value = h.iname;
+        if (h.izip) document.getElementById('est-izip').value = h.izip;
+        if (h.iaddr) document.getElementById('est-iaddr').value = h.iaddr;
+        if (h.itel) document.getElementById('est-itel').value = h.itel;
+        if (h.bank) document.getElementById('est-bank').value = h.bank;
+        if (h.btype) document.getElementById('est-btype').value = h.btype;
+        if (h.bholder) document.getElementById('est-bholder').value = h.bholder;
+        if (h.invno) document.getElementById('est-invno').value = h.invno;
+        if (h.project) document.getElementById('est-project').value = h.project;
+        if (h.note !== undefined) document.getElementById('est-note').value = h.note;
+        if (data.items) { itemsMap['est'] = data.items; renderTable('est'); }
+      } else if (doc === 'invoice') {
+        if (h.no) document.getElementById('inv-no').value = h.no;
+        if (h.date) document.getElementById('inv-date').value = h.date;
+        if (h.to) document.getElementById('inv-to').value = h.to;
+        if (h.iname) document.getElementById('inv-iname').value = h.iname;
+        if (h.izip) document.getElementById('inv-izip').value = h.izip;
+        if (h.iaddr) document.getElementById('inv-iaddr').value = h.iaddr;
+        if (h.itel) document.getElementById('inv-itel').value = h.itel;
+        if (h.bank) document.getElementById('inv-bank').value = h.bank;
+        if (h.btype) document.getElementById('inv-btype').value = h.btype;
+        if (h.bholder) document.getElementById('inv-bholder').value = h.bholder;
+        if (h.invno) document.getElementById('inv-invno').value = h.invno;
+        if (h.project) document.getElementById('inv-project').value = h.project;
+        if (h.deadline) document.getElementById('inv-deadline').value = h.deadline;
+        if (h.paybank) document.getElementById('inv-paybank').value = h.paybank;
+        if (h.note !== undefined) document.getElementById('inv-note').value = h.note;
+        if (data.items) { itemsMap['inv'] = data.items; renderTable('inv'); }
+      } else if (doc === 'ereceipt') {
+        if (h.no) document.getElementById('erec-no').value = h.no;
+        if (h.date) document.getElementById('erec-date').value = h.date;
+        if (h.to) document.getElementById('erec-to').value = h.to;
+        if (h.iname) document.getElementById('erec-iname').value = h.iname;
+        if (h.izip) document.getElementById('erec-izip').value = h.izip;
+        if (h.iaddr) document.getElementById('erec-iaddr').value = h.iaddr;
+        if (h.itel) document.getElementById('erec-itel').value = h.itel;
+        if (h.invno) document.getElementById('erec-invno').value = h.invno;
+        if (h.tadashi) document.getElementById('erec-tadashi').value = h.tadashi;
+        if (h.ex) document.getElementById('erec-ex').value = h.ex;
+        if (h.rate) document.getElementById('erec-rate').value = h.rate;
+        if (h.note !== undefined) document.getElementById('erec-note').value = h.note;
+        if (h.copy) document.getElementById('erec-copy').value = h.copy;
+        recalcEReceipt();
+      } else if (doc === 'receipt') {
+        if (h.no) document.getElementById('rec-no').value = h.no;
+        if (h.date) document.getElementById('rec-date').value = h.date;
+        if (h.to) document.getElementById('rec-to').value = h.to;
+        if (h.iname) document.getElementById('rec-iname').value = h.iname;
+        if (h.izip) document.getElementById('rec-izip').value = h.izip;
+        if (h.iaddr) document.getElementById('rec-iaddr').value = h.iaddr;
+        if (h.itel) document.getElementById('rec-itel').value = h.itel;
+        if (h.invno) document.getElementById('rec-invno').value = h.invno;
+        if (h.tadashi) document.getElementById('rec-tadashi').value = h.tadashi;
+        if (h.ex) document.getElementById('rec-ex').value = h.ex;
+        if (h.rate) document.getElementById('rec-rate').value = h.rate;
+        if (h.note !== undefined) document.getElementById('rec-note').value = h.note;
+        recalcReceipt();
+      }
+      alert('✅ 読み込み完了');
+    } catch(err) { alert('読み込み失敗：' + err.message); }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+function clearDoc(doc) {
+  if (!confirm('内容をクリアしますか？')) return;
+  if (doc === 'estimate') {
+    ['est-no','est-date','est-to','est-iname','est-izip','est-iaddr','est-itel',
+     'est-bank','est-btype','est-bholder','est-invno','est-project','est-note'].forEach(id => document.getElementById(id).value = '');
+    itemsMap['est'] = [{ desc:'', qty:1, unit:'式', price:0, note:'' }];
+    renderTable('est');
+  } else if (doc === 'invoice') {
+    ['inv-no','inv-date','inv-to','inv-iname','inv-izip','inv-iaddr','inv-itel',
+     'inv-bank','inv-btype','inv-bholder','inv-invno','inv-project','inv-deadline','inv-paybank','inv-note'].forEach(id => document.getElementById(id).value = '');
+    itemsMap['inv'] = [{ desc:'', qty:1, unit:'式', price:0, note:'' }];
+    renderTable('inv');
+    document.getElementById('inv-carry-bar').style.display = 'none';
+  } else if (doc === 'ereceipt') {
+    ['erec-no','erec-date','erec-to','erec-iname','erec-izip','erec-iaddr','erec-itel',
+     'erec-invno','erec-tadashi','erec-note'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('erec-ex').value   = '0';
+    document.getElementById('erec-rate').value = '10';
+    recalcEReceipt();
+  } else if (doc === 'receipt') {
+    ['rec-no','rec-date','rec-to','rec-iname','rec-izip','rec-iaddr','rec-itel',
+     'rec-invno','rec-tadashi','rec-note'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('rec-ex').value   = '0';
+    document.getElementById('rec-rate').value = '10';
+    recalcReceipt();
+    document.getElementById('rec-carry-bar').style.display = 'none';
+  }
+}
+
+// ===== 管理一覧JSON =====
+function saveMgrJSON() {
+  const blob = new Blob([JSON.stringify({ _app:'インボイス管理', _saved: new Date().toLocaleString('ja-JP'), records: mgrRecords }, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `インボイス管理_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function loadMgrJSON(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data.records)) { alert('形式が正しくありません'); return; }
+      if (!confirm(`${data.records.length}件を読み込みます（現在のデータに追加）。よろしいですか？`)) return;
+      mgrRecords = mgrRecords.concat(data.records);
+      saveMgrLocal();
+      renderMgr();
+      alert('✅ 読み込み完了');
+    } catch(err) { alert('読み込み失敗：' + err.message); }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+// ===== 期限カウントダウン =====
+function updateCountdown() {
+  const deadline = new Date('2026-09-30');
+  const today = new Date();
+  const diff = Math.ceil((deadline - today) / (1000 * 60 * 60 * 24));
+  const el = document.getElementById('deadline-counter');
+  if (diff > 0) {
+    el.textContent = `残り ${diff} 日`;
+    el.style.color = diff <= 90 ? '#ff6644' : '#f4a56a';
+  } else {
+    el.textContent = '期限終了';
+    el.style.color = '#888';
+  }
+}
+
+// ===== パスワードリセット =====
+function resetUnlock() {
+  if (!confirm('製品版の解除をリセットしてお試し版に戻しますか？\nパスワードを再入力するまでロックされます。')) return;
+  localStorage.removeItem('unlocked');
+  location.reload();
+}
+
+// ===== © チェックボックス切り替え =====
+function toggleCopyChk(doc, chk) {
+  const el = document.getElementById(doc + '-copyright');
+  if (!el) return;
+  if (chk.checked) {
+    el.classList.remove('hidden-copy');
+  } else {
+    el.classList.add('hidden-copy');
+  }
+}
+
+// ===== 印刷前：備考が空のセクションを非表示 =====
+window.addEventListener('beforeprint', () => {
+  ['est-note','inv-note','rec-note','erec-note'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const section = el.closest('.note-section');
+    if (!section) return;
+    if (el.value.trim()) {
+      section.classList.add('has-note');
+    } else {
+      section.classList.remove('has-note');
+      section.style.display = 'none';
+    }
+  });
+});
+window.addEventListener('afterprint', () => {
+  ['est-note','inv-note','rec-note','erec-note'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const section = el.closest('.note-section');
+    if (section) section.style.display = '';
+  });
+});
+
+// ===== 初期化 =====
+renderTable('est');
+renderTable('inv');
+recalcReceipt();
+recalcEReceipt();
+updateBadge();
+updateCountdown();
+</script>
+</body>
+</html>
