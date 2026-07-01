@@ -255,7 +255,7 @@ body { font-family: sans-serif; background: #111; color: #eee; }
 .field-hint { font-size:9px; color:#7ab; font-family:sans-serif; font-style:italic; display:block; margin-bottom:1px; line-height:1; }
 .doc-title { text-align:center; font-size:27px; font-weight:bold; letter-spacing:12px; margin-bottom:5mm; padding-top:1mm; }
 .doc-meta { display:flex; justify-content:flex-end; align-items:center; gap:14px; margin-bottom:4mm; font-size:12px; }
-.doc-meta input { width:150px; text-align:right; color:#111 !important; -webkit-text-fill-color:#111 !important; }
+.doc-meta input { width:150px; text-align:right; }
 .doc-meta .no-input { width:70px; }
 .header-row { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4mm; gap:8px; }
 .to-block { flex:1; }
@@ -529,7 +529,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
 @media print {
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   body { background:#fff !important; }
-  .tab-nav, .controls, .theme-bar, .carry-bar { display:none !important; }
+  .tab-nav, .controls, .theme-bar, .carry-bar, .trial-bar, .lock-overlay { display:none !important; }
   .tab-content { display:block !important; }
   .tab-content:not(.active) { display:none !important; }
   .page-wrap { padding:0; }
@@ -573,8 +573,8 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
   /* 印刷時：×ボタン・行追加フッターを非表示、最終列（削除列）を非表示 */
   .doc-paper tfoot { display:none !important; }
   .doc-paper .btn-red { display:none !important; background:transparent !important; }
-  .doc-paper th:last-child,
-  .doc-paper td:last-child { display:none !important; }
+  .doc-paper table.items-table th:last-child,
+  .doc-paper table.items-table td:last-child { display:none !important; }
   @page { size:A4; margin:10mm; }
 }
 </style>
@@ -803,7 +803,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
     <div class="doc-meta">
       <span style="font-size:12px;">No.</span>
       <input type="text" id="est-no" value="1" class="no-input" style="width:60px;">
-      <input type="text" id="est-date" value="" placeholder="令和8年○月○日" style="width:150px; text-align:right; color:#111 !important;">
+      <input type="text" id="est-date" value="" placeholder="令和8年○月○日" style="width:150px; text-align:right;">
     </div>
 
     <div class="header-row">
@@ -840,7 +840,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
       <input type="text" id="est-project" value="" placeholder="案件名を入力">
     </div>
 
-    <table>
+    <table class="items-table">
       <thead><tr>
         <th class="col-no">NO.</th><th>摘　　要</th>
         <th class="col-qty">数量</th><th class="col-unit">単位</th>
@@ -912,6 +912,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
     <label class="copy-toggle-wrap"><input type="checkbox" id="inv-copy-chk" checked onchange="toggleCopyChk('inv', this)"> © 表示</label>
     <div class="divider"></div>
     <button class="btn btn-teal" onclick="carryToReceipt()">→ 領収書を作成</button>
+    <button class="btn btn-teal" onclick="carryToEReceipt()">→ 電子領収書を作成</button>
   </div>
 
   <!-- 見積から引き継ぎバー -->
@@ -928,7 +929,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
     <div class="doc-meta">
       <span style="font-size:12px;">No.</span>
       <input type="text" id="inv-no" value="1" class="no-input" style="width:60px;">
-      <input type="text" id="inv-date" value="" placeholder="令和8年○月○日" style="width:150px;text-align:right;color:#111 !important;">
+      <input type="text" id="inv-date" value="" placeholder="令和8年○月○日" style="width:150px;text-align:right;">
     </div>
 
     <div class="header-row">
@@ -947,9 +948,9 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
         <div class="issuer-row"><span class="issuer-label">住所</span><input type="text" id="inv-iaddr" value="○○市○○町1丁目2番3号"></div>
         <div class="issuer-row"><span class="issuer-label">TEL</span><input type="text" id="inv-itel" value="000-000-0000"></div>
         <hr class="issuer-divider">
-        <div class="issuer-row"><span class="issuer-label">銀行名</span><input type="text" id="inv-bank" value="○○銀行　○○支店"></div>
-        <div class="issuer-row"><span class="issuer-label">口座種別</span><input type="text" id="inv-btype" value="普通　口座番号　0000000"></div>
-        <div class="issuer-row"><span class="issuer-label">口座名義</span><input type="text" id="inv-bholder" value="ヤマダ タロウ"></div>
+        <div class="issuer-row"><span class="issuer-label">銀行名</span><input type="text" id="inv-bank" value="○○銀行　○○支店" oninput="syncInvPayBank()"></div>
+        <div class="issuer-row"><span class="issuer-label">口座種別</span><input type="text" id="inv-btype" value="普通　口座番号　0000000" oninput="syncInvPayBank()"></div>
+        <div class="issuer-row"><span class="issuer-label">口座名義</span><input type="text" id="inv-bholder" value="ヤマダ タロウ" oninput="syncInvPayBank()"></div>
         <div class="issuer-row" style="font-size:10px;"><span class="issuer-label" style="font-size:10px;">インボイス</span><input type="text" id="inv-invno" value="T0000000000000" style="font-size:10px;"></div>
       </div>
     </div>
@@ -968,6 +969,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
       <div class="p-group">
         <span class="p-label">お振込先</span>
         <input type="text" id="inv-paybank" value="○○銀行　○○支店　普通　0000000　ヤマダ タロウ">
+        <button type="button" class="btn" onclick="syncInvPayBank()" style="font-size:10px;padding:3px 8px;white-space:nowrap;" title="発行者情報の銀行名・口座種別・口座名義から再反映します">🔄 再反映</button>
       </div>
     </div>
 
@@ -976,7 +978,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
       <input type="text" id="inv-project" value="" placeholder="件名を入力">
     </div>
 
-    <table>
+    <table class="items-table">
       <thead><tr>
         <th class="col-no">NO.</th><th>摘　　要</th>
         <th class="col-qty">数量</th><th class="col-unit">単位</th>
@@ -1070,7 +1072,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
     <div class="doc-meta">
       <span style="font-size:12px;">No.</span>
       <input type="text" id="rec-no" value="1" class="no-input" style="width:60px;">
-      <input type="text" id="rec-date" value="" placeholder="令和8年○月○日" style="width:150px;text-align:right;color:#111 !important;">
+      <input type="text" id="rec-date" value="" placeholder="令和8年○月○日" style="width:150px;text-align:right;">
     </div>
 
     <div class="header-row">
@@ -1107,7 +1109,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
     <div class="totals-r-wrap">
       <table class="totals-r">
         <tr><td class="lbl">内　訳</td><td colspan="2" class="auto-calc-cell">（自動計算）</td></tr>
-        <tr><td class="lbl">税抜金額</td><td class="val"><input type="number" id="rec-ex" value="0" oninput="recalcReceipt()" style="width:110px;"></td></tr>
+        <tr><td class="lbl">税抜金額</td><td class="val"><input type="text" inputmode="numeric" id="rec-ex" value="0" oninput="recalcReceipt()" onblur="formatPriceInput(this)" style="width:110px;text-align:right;"></td></tr>
         <tr><td class="lbl">消費税率</td><td class="val" style="display:flex;align-items:center;gap:4px;border:none;padding:3px 12px;">
           <input type="number" id="rec-rate" value="10" oninput="recalcReceipt()" style="width:50px;"><span style="font-size:11px;">%</span>
         </td></tr>
@@ -1176,6 +1178,12 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
     <span class="tip">※ 電子領収書は印紙不要です</span>
   </div>
 
+  <!-- 請求書から引き継ぎバー -->
+  <div class="carry-bar" id="erec-carry-bar" style="display:none; margin:0 14px;">
+    <span class="carry-label">🔗 請求書から引き継ぎ：</span>
+    <span id="erec-carry-label"></span>
+  </div>
+
   <div class="page-wrap">
   <div class="doc-paper paper-white" id="doc-ereceipt">
 
@@ -1232,7 +1240,7 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
     <div class="totals-r-wrap">
       <table class="totals-r">
         <tr><td class="lbl">内　訳</td><td colspan="2" class="auto-calc-cell">（自動計算）</td></tr>
-        <tr><td class="lbl">税抜金額</td><td class="val"><input type="number" id="erec-ex" value="0" oninput="recalcEReceipt()" style="width:110px;"></td></tr>
+        <tr><td class="lbl">税抜金額</td><td class="val"><input type="text" inputmode="numeric" id="erec-ex" value="0" oninput="recalcEReceipt()" onblur="formatPriceInput(this)" style="width:110px;text-align:right;"></td></tr>
         <tr><td class="lbl">消費税率</td><td class="val" style="display:flex;align-items:center;gap:4px;border:none;padding:3px 12px;">
           <input type="number" id="erec-rate" value="10" oninput="recalcEReceipt()" style="width:50px;"><span style="font-size:11px;">%</span>
         </td></tr>
@@ -1340,6 +1348,8 @@ td { border:1px solid #bbb; padding:3px 7px; vertical-align:middle; }
     <button class="btn btn-purple" onclick="document.getElementById('load-mgr').click()">📂 一覧読み込み</button>
     <input type="file" id="load-mgr" accept=".json" style="display:none" onchange="loadMgrJSON(this)">
     <button class="btn" onclick="openAddModal()">＋ 手動追加</button>
+    <div class="divider"></div>
+    <button class="btn btn-red" onclick="factoryReset()">🗑 全データを初期化</button>
   </div>
 
   <!-- 月別グラフ -->
@@ -1570,6 +1580,19 @@ function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+function formatPriceInput(el) {
+  const num = parseFloat(String(el.value).replace(/,/g,'')) || 0;
+  el.value = num.toLocaleString();
+}
+
+// ===== 請求書：お振込先を発行者情報から自動反映 =====
+function syncInvPayBank() {
+  const bank    = document.getElementById('inv-bank').value.trim();
+  const btype   = document.getElementById('inv-btype').value.trim();
+  const bholder = document.getElementById('inv-bholder').value.trim();
+  document.getElementById('inv-paybank').value = [bank, btype, bholder].filter(Boolean).join('　');
+}
+
 function buildRow(prefix, item, idx) {
   const amt = Math.round(item.qty * item.price);
   const amtDisp = item.price < 0 ? '('+Math.abs(amt).toLocaleString()+')' : amt.toLocaleString();
@@ -1578,9 +1601,9 @@ function buildRow(prefix, item, idx) {
     <td><input type="text" value="${esc(item.desc)}" oninput="updateItem('${prefix}',${idx},'desc',this.value)" placeholder="摘要"></td>
     <td class="col-qty"><input type="number" value="${item.qty}" oninput="updateItem('${prefix}',${idx},'qty',this.value)" min="0" step="0.5"></td>
     <td class="col-unit center"><input type="text" value="${esc(item.unit)}" oninput="updateItem('${prefix}',${idx},'unit',this.value)" style="text-align:center;"></td>
-    <td class="col-price"><input type="number" value="${item.price}" oninput="updateItem('${prefix}',${idx},'price',this.value)"></td>
+    <td class="col-price"><input type="text" inputmode="numeric" value="${item.price.toLocaleString()}" oninput="updateItem('${prefix}',${idx},'price',this.value)" onblur="formatPriceInput(this)" style="text-align:right;"></td>
     <td class="col-amount amount-cell" id="${prefix}-amt-${idx}">${amtDisp}</td>
-    <td><input type="text" value="${esc(item.note)}" oninput="updateItem('${prefix}',${idx},'note',this.value)" placeholder="備考"></td>
+    <td><input type="text" value="${esc(item.note)}" oninput="updateItem('${prefix}',${idx},'note',this.value)"></td>
     <td style="text-align:center;border:none;">
       <button class="btn btn-red" onclick="removeRow('${prefix}',${idx})">×</button>
     </td>
@@ -1593,7 +1616,7 @@ function renderTable(prefix) {
 }
 
 function updateItem(prefix, idx, field, val) {
-  itemsMap[prefix][idx][field] = (field === 'qty' || field === 'price') ? (parseFloat(val)||0) : val;
+  itemsMap[prefix][idx][field] = (field === 'qty' || field === 'price') ? (parseFloat(String(val).replace(/,/g,''))||0) : val;
   const it = itemsMap[prefix][idx];
   const amt = Math.round(it.qty * it.price);
   const cell = document.getElementById(prefix + '-amt-' + idx);
@@ -1636,7 +1659,7 @@ function recalcTable(prefix) {
 
 // ===== 領収書計算 =====
 function recalcReceipt() {
-  const ex   = parseFloat(document.getElementById('rec-ex').value) || 0;
+  const ex   = parseFloat(String(document.getElementById('rec-ex').value).replace(/,/g,'')) || 0;
   const rate = parseFloat(document.getElementById('rec-rate').value) || 0;
   const tax  = Math.round(ex * rate / 100);
   const total = ex + tax;
@@ -1647,7 +1670,7 @@ function recalcReceipt() {
 
 // ===== 電子領収書計算 =====
 function recalcEReceipt() {
-  const ex   = parseFloat(document.getElementById('erec-ex').value) || 0;
+  const ex   = parseFloat(String(document.getElementById('erec-ex').value).replace(/,/g,'')) || 0;
   const rate = parseFloat(document.getElementById('erec-rate').value) || 0;
   const tax  = Math.round(ex * rate / 100);
   const total = ex + tax;
@@ -1675,6 +1698,7 @@ function carryToInvoice() {
   document.getElementById('inv-btype').value   = document.getElementById('est-btype').value;
   document.getElementById('inv-bholder').value = document.getElementById('est-bholder').value;
   document.getElementById('inv-invno').value   = document.getElementById('est-invno').value;
+  syncInvPayBank();
   itemsMap['inv'] = JSON.parse(JSON.stringify(items));
   renderTable('inv');
 
@@ -1708,7 +1732,7 @@ function carryToReceipt() {
   document.getElementById('rec-iaddr').value   = document.getElementById('inv-iaddr').value;
   document.getElementById('rec-itel').value    = document.getElementById('inv-itel').value;
   document.getElementById('rec-invno').value   = document.getElementById('inv-invno').value;
-  document.getElementById('rec-ex').value      = ex;
+  document.getElementById('rec-ex').value      = ex.toLocaleString();
   document.getElementById('rec-rate').value    = rate;
   recalcReceipt();
 
@@ -1721,6 +1745,52 @@ function carryToReceipt() {
   alert('✅ 領収書に引き継ぎました。');
 }
 
+// ===== 請求書 → 電子領収書 引き継ぎ =====
+function carryToEReceipt() {
+  const to      = document.getElementById('inv-to').value;
+  const project = document.getElementById('inv-project').value;
+  const totalEl = document.getElementById('inv-total');
+  if (!to) { alert('請求書に宛先を入力してください。'); return; }
+  if (!confirm(`「${to}」の請求内容を電子領収書に引き継ぎますか？`)) return;
+
+  const totalStr = totalEl.textContent.replace(/,/g,'');
+  const total = parseInt(totalStr) || 0;
+  const rate  = 10;
+  const ex    = Math.round(total / (1 + rate/100));
+
+  document.getElementById('erec-to').value      = to;
+  document.getElementById('erec-tadashi').value = project ? project + 'として' : '';
+  document.getElementById('erec-iname').value   = document.getElementById('inv-iname').value;
+  document.getElementById('erec-izip').value    = document.getElementById('inv-izip').value;
+  document.getElementById('erec-iaddr').value   = document.getElementById('inv-iaddr').value;
+  document.getElementById('erec-itel').value    = document.getElementById('inv-itel').value;
+  document.getElementById('erec-invno').value   = document.getElementById('inv-invno').value;
+  document.getElementById('erec-ex').value      = ex.toLocaleString();
+  document.getElementById('erec-rate').value    = rate;
+  recalcEReceipt();
+
+  const bar = document.getElementById('erec-carry-bar');
+  bar.style.display = 'flex';
+  document.getElementById('erec-carry-label').textContent =
+    `${to} ／ ${project} ／ ¥${total.toLocaleString()}（税込）`;
+
+  switchTab('ereceipt');
+  alert('✅ 電子領収書に引き継ぎました。');
+}
+
+// ===== 全データ初期化（工場出荷状態に戻す） =====
+function factoryReset() {
+  if (!confirm('⚠ このブラウザに保存されている全データを消去します。\n\n・インボイス管理の登録データ\n・製品版の解除状態\n・用紙カラーの設定\n\n入力中の書類の内容もリロードで消えます。よろしいですか？')) return;
+  if (!confirm('本当に初期化しますか？この操作は元に戻せません。')) return;
+  ['unlocked','mgr-records'].forEach(k => localStorage.removeItem(k));
+  ['estimate','invoice','receipt','ereceipt'].forEach(doc => {
+    localStorage.removeItem('paper-' + doc);
+    localStorage.removeItem('cad-' + doc);
+  });
+  alert('✅ 初期化しました。ページを再読み込みします。');
+  location.reload();
+}
+
 // ===== インボイス管理に登録（電子領収書からも） =====
 function registerToMgrFrom(docType) {
   const prefix = docType === 'ereceipt' ? 'erec' : 'rec';
@@ -1728,7 +1798,7 @@ function registerToMgrFrom(docType) {
   const tadashi = document.getElementById(prefix + '-tadashi').value;
   const totalTxt = document.getElementById(prefix + '-total').textContent.replace(/,/g,'');
   const total   = parseInt(totalTxt) || 0;
-  const ex      = parseInt(document.getElementById(prefix + '-ex').value) || 0;
+  const ex      = parseInt(String(document.getElementById(prefix + '-ex').value).replace(/,/g,'')) || 0;
   const rate    = parseFloat(document.getElementById(prefix + '-rate').value) || 10;
   const tax     = total - ex;
   const date    = document.getElementById(prefix + '-date').value;
@@ -2161,6 +2231,7 @@ function clearDoc(doc) {
     document.getElementById('erec-ex').value   = '0';
     document.getElementById('erec-rate').value = '10';
     recalcEReceipt();
+    document.getElementById('erec-carry-bar').style.display = 'none';
   } else if (doc === 'receipt') {
     ['rec-no','rec-date','rec-to','rec-iname','rec-izip','rec-iaddr','rec-itel',
      'rec-invno','rec-tadashi','rec-note'].forEach(id => document.getElementById(id).value = '');
